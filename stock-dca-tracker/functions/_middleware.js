@@ -1,6 +1,20 @@
 const COOKIE_NAME = 'dca_auth';
 const TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
 const PUBLIC_ASSET_PATHS = new Set(['/manifest.json', '/icon.svg', '/sw.js']);
+const MAX_LOGIN_ATTEMPTS = 5;
+const RATE_LIMIT_WINDOW_SEC = 15 * 60; // 15 minutes
+
+function withSecurityHeaders(response) {
+  const headers = new Headers(response.headers);
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('X-Frame-Options', 'DENY');
+  headers.set('Referrer-Policy', 'no-referrer');
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
 
 function parseCookies(cookieHeader) {
   const out = {};
@@ -10,7 +24,12 @@ function parseCookies(cookieHeader) {
     if (idx === -1) continue;
     const k = part.slice(0, idx).trim();
     const v = part.slice(idx + 1).trim();
-    if (k) out[k] = decodeURIComponent(v);
+    if (!k) continue;
+    try {
+      out[k] = decodeURIComponent(v);
+    } catch (e) {
+      out[k] = v;
+    }
   }
   return out;
 }
@@ -65,14 +84,20 @@ async function verifyAuthToken(secret, token) {
   return role;
 }
 
-function renderLoginHtml(errorMessage = '') {
+function renderMessageHtml(title, badgeText, bodyText, showForm = true, errorMessage = '') {
   const errHtml = errorMessage ? `<div class="err">${errorMessage}</div>` : '';
+  const formHtml = showForm
+    ? `${errHtml}
+    <input type="password" name="password" placeholder="輸入密碼" autocomplete="current-password" required autofocus />
+    <button type="submit">解鎖進入</button>`
+    : errHtml;
+
   return `<!DOCTYPE html>
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>月供股票記數本 — 密碼驗證</title>
+  <title>${title}</title>
   <style>
     :root { color-scheme: light dark; }
     * { box-sizing: border-box; }
@@ -113,34 +138,77 @@ function renderLoginHtml(errorMessage = '') {
 </head>
 <body>
   <form class="card" method="POST" action="/__auth/login">
-    <span class="badge">私人共享記數空間</span>
+    <span class="badge">${badgeText}</span>
     <h1>月供股票記數本</h1>
-    <p>請輸入密碼解鎖（成功後會記住裝置 30 日）</p>
-    ${errHtml}
-    <input type="password" name="password" placeholder="輸入密碼" autocomplete="current-password" required autofocus />
-    <button type="submit">解鎖進入</button>
+    <p>${bodyText}</p>
+    ${formHtml}
   </form>
 </body>
 </html>`;
+}
+
+function renderLoginHtml(errorMessage = '') {
+  return renderMessageHtml(
+    '月供股票記數本 — 密碼驗證',
+    '私人共享記數空間',
+    '請輸入密碼解鎖（成功後會記住裝置 30 日）',
+    true,
+    errorMessage
+  );
 }
 
 export async function onRequest(context) {
   const { request, env, next } = context;
   const editorPassword = env.APP_PASSWORD || '';
   const viewerPassword = env.VIEWER_PASSWORD || '';
+  const url = new URL(request.url);
 
-  // If no passwords are configured, allow direct editor access
+  // Fail-closed: if no password is configured on this environment, block access
   if (!editorPassword && !viewerPassword) {
-    context.data.authRole = 'editor';
-    return next();
+    if (url.pathname.startsWith('/api/')) {
+      return withSecurityHeaders(new Response(JSON.stringify({ ok: false, error: 'auth_not_configured' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+      }));
+    }
+    return withSecurityHeaders(new Response(
+      renderMessageHtml('月供股票記數本 — 系統未解鎖', '環境鎖定中', '此環境尚未設定密碼保護，已自動鎖定。', false),
+      {
+        status: 503,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+      }
+    ));
   }
 
-  const url = new URL(request.url);
   const signingSecret = env.AUTH_SECRET || `${editorPassword}:${viewerPassword}:stock-dca-tracker-hmac`;
   const isHttps = url.protocol === 'https:';
   const secureFlag = isHttps ? '; Secure' : '';
 
   if (url.pathname === '/__auth/login' && request.method === 'POST') {
+    const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const rlKey = `rl_login_${clientIp}`;
+    let rlData = null;
+
+    if (env.DCA_KV) {
+      try {
+        rlData = await env.DCA_KV.get(rlKey, { type: 'json' });
+        if (rlData && rlData.count >= MAX_LOGIN_ATTEMPTS && rlData.resetAt > Date.now()) {
+          const retrySec = Math.max(1, Math.ceil((rlData.resetAt - Date.now()) / 1000));
+          return withSecurityHeaders(new Response(
+            renderLoginHtml('登入嘗試次數過多，請 15 分鐘後再試。'),
+            {
+              status: 429,
+              headers: {
+                'Content-Type': 'text/html; charset=utf-8',
+                'Cache-Control': 'no-store',
+                'Retry-After': String(retrySec)
+              }
+            }
+          ));
+        }
+      } catch (e) {}
+    }
+
     const formData = await request.formData();
     const submitted = String(formData.get('password') || '');
     let matchedRole = null;
@@ -151,54 +219,72 @@ export async function onRequest(context) {
     }
 
     if (!matchedRole) {
-      return new Response(renderLoginHtml('密碼不正確，請再試一次。'), {
+      if (env.DCA_KV) {
+        try {
+          const now = Date.now();
+          const activeWindow = rlData && rlData.resetAt > now;
+          const nextCount = activeWindow ? (rlData.count || 0) + 1 : 1;
+          const nextResetAt = activeWindow ? rlData.resetAt : now + RATE_LIMIT_WINDOW_SEC * 1000;
+          await env.DCA_KV.put(rlKey, JSON.stringify({ count: nextCount, resetAt: nextResetAt }), {
+            expirationTtl: RATE_LIMIT_WINDOW_SEC
+          });
+        } catch (e) {}
+      }
+      await new Promise((r) => setTimeout(r, 300));
+      return withSecurityHeaders(new Response(renderLoginHtml('密碼不正確，請再試一次。'), {
         status: 401,
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
-      });
+      }));
+    }
+
+    if (env.DCA_KV && rlData) {
+      try {
+        await env.DCA_KV.delete(rlKey);
+      } catch (e) {}
     }
 
     const token = await createAuthToken(signingSecret, matchedRole);
-    return new Response(null, {
+    return withSecurityHeaders(new Response(null, {
       status: 302,
       headers: {
         Location: '/',
         'Set-Cookie': `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${TTL_SECONDS}; HttpOnly; SameSite=Lax${secureFlag}`,
         'Cache-Control': 'no-store'
       }
-    });
+    }));
   }
 
   if (url.pathname === '/__auth/logout' && request.method === 'POST') {
-    return new Response(null, {
+    return withSecurityHeaders(new Response(null, {
       status: 302,
       headers: {
         Location: '/',
         'Set-Cookie': `${COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secureFlag}`,
         'Cache-Control': 'no-store'
       }
-    });
+    }));
   }
 
   if (PUBLIC_ASSET_PATHS.has(url.pathname)) {
-    return next();
+    return withSecurityHeaders(await next());
   }
 
   const cookies = parseCookies(request.headers.get('Cookie'));
   const role = await verifyAuthToken(signingSecret, cookies[COOKIE_NAME]);
   if (role) {
     context.data.authRole = role;
-    return next();
+    return withSecurityHeaders(await next());
   }
 
   if (url.pathname.startsWith('/api/')) {
-    return new Response(JSON.stringify({ ok: false, error: 'unauthorized' }), {
+    return withSecurityHeaders(new Response(JSON.stringify({ ok: false, error: 'unauthorized' }), {
       status: 401,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
-    });
+    }));
   }
 
-  return new Response(renderLoginHtml(), {
+  return withSecurityHeaders(new Response(renderLoginHtml(), {
     status: 401,
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
-  });
+  }));
 }

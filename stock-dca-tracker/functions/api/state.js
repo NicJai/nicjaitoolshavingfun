@@ -1,4 +1,6 @@
 const KV_KEY = 'portfolio_state_v1';
+const HISTORY_KEY = 'portfolio_history_v1';
+const MAX_HISTORY_SNAPSHOTS = 5;
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MB safety limit
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -76,6 +78,24 @@ export async function onRequestPut(context) {
       updatedAt: stored && stored.updatedAt ? stored.updatedAt : null,
       data: stored && stored.data ? stored.data : null
     }, 409);
+  }
+
+  // Keep up to 5 recent non-empty snapshots in KV for accidental-wipe recovery
+  if (
+    stored &&
+    stored.data &&
+    ((Array.isArray(stored.data.accounts) && stored.data.accounts.length > 0) ||
+      (Array.isArray(stored.data.records) && stored.data.records.length > 0))
+  ) {
+    try {
+      const prevHistory = await env.DCA_KV.get(HISTORY_KEY, { type: 'json' });
+      const historyList = Array.isArray(prevHistory) ? prevHistory : [];
+      const nextHistory = [
+        { revision: currentRev, updatedAt: stored.updatedAt || null, data: stored.data },
+        ...historyList
+      ].slice(0, MAX_HISTORY_SNAPSHOTS);
+      await env.DCA_KV.put(HISTORY_KEY, JSON.stringify(nextHistory));
+    } catch (e) {}
   }
 
   const newRevision = currentRev + 1;

@@ -2476,8 +2476,8 @@
 
         var logoutSection = IS_HTTP ? (
           '<div class="divider"></div>' +
-          '<form method="POST" action="./__auth/logout">' +
-            '<button type="submit" class="btn-secondary" style="width:100%;">登出密碼鎖（重新鎖定呢部裝置）</button>' +
+          '<form id="logoutForm" method="POST" action="./__auth/logout">' +
+            '<button type="submit" class="btn-secondary" style="width:100%;">登出密碼鎖（鎖定並清除本機快取）</button>' +
           '</form>'
         ) : '';
 
@@ -2537,6 +2537,12 @@
             closeModal();
             renderAll();
             showToast('已清空所有資料');
+          });
+        }
+        var logoutForm = document.getElementById('logoutForm');
+        if (logoutForm) {
+          logoutForm.addEventListener('submit', function () {
+            try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
           });
         }
       }
