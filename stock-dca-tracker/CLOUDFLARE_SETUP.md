@@ -9,24 +9,24 @@
 
 ## 步驟 2：連結 GitHub Repo 建立 Pages 專案
 1. 左邊選單揀 **Workers & Pages → Create → Pages → Connect to Git**。
-2. 揀你嘅 GitHub Repo（`lai-king-transit`），Branch 揀 `main`。
+2. 揀你嘅 GitHub Repo（`NicJai/Nic-Jai-Tool-Box`），Production branch 揀 `main`。
 3. Build settings 照以下填：
    - **Framework preset**：`None`
    - **Build command**：留空
-   - **Build output directory**：`stock-dca-tracker`
+   - **Build output directory**：`public`
+   - 展開 **Root directory (advanced)** → **Path** 填 **`stock-dca-tracker`**（令 Cloudflare 自動偵測旁邊嘅 `functions/` 後端與密碼鎖）
 4. 撳 **Save and Deploy**（第一次部署完先去設定密碼同 KV）。
 
 ## 步驟 3：綁定 KV 同設定密碼（最緊要）
 進入剛建立嘅 Pages 專案 → **Settings**：
 
-1. **綁定 KV 儲存（Functions → KV namespace bindings）**：
-   - 撳 **Add binding**
+1. **綁定 KV 儲存（Bindings → Add → KV namespace）**：
    - **Variable name**：必須填 **`DCA_KV`**
    - **KV namespace**：揀剛才建立嘅 `stock-dca-kv`
    - **Production** 同 **Preview** 都綁定，撳 Save。
 
-2. **設定密碼（Environment variables）**：
-   - **Variable name**：`APP_PASSWORD`（設定做 **Encrypt / Secret**）→ 填你同老婆共用（可以記數同修改）嘅密碼。
+2. **設定密碼（Variables and Secrets → Add）**：
+   - **Variable name**：`APP_PASSWORD`（Type 揀 **Secret**）→ 填你同老婆共用（可以記數同修改）嘅密碼。
    - *（可選）* 如果你想分開權限，可以再加一個 **`VIEWER_PASSWORD`**（只讀密碼，用呢個密碼登入嘅人淨係睇到總數同紀錄，唔會改到嘢）。
    - *（可選）* 加一個 **`AUTH_SECRET`**（隨意打一串長英文數字），用來簽署登入 Cookie。
 
