@@ -1,0 +1,19 @@
+{
+  "name": "月供股票記數本",
+  "short_name": "月供記數",
+  "description": "離線多戶口月供股票入數紀錄工具",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

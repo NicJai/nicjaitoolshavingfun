@@ -1,0 +1,2723 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="離線多戶口月供股票入數紀錄工具" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="月供記數" />
+  <meta name="theme-color" content="#0f766e" id="themeColorMeta" />
+  <title>月供股票記數本</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <script>
+    (function initEarly() {
+      try {
+        var rawPrefs = localStorage.getItem('stock_dca_prefs_v1');
+        var prefsData = rawPrefs ? JSON.parse(rawPrefs) : null;
+        if (!prefsData) {
+          var legacyRaw = localStorage.getItem('stock_dca_tracker_v1');
+          var legacy = legacyRaw ? JSON.parse(legacyRaw) : null;
+          if (legacy && legacy.theme) prefsData = { theme: legacy.theme };
+        }
+        var themePref = (prefsData && prefsData.theme) || 'auto';
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolvedTheme = themePref === 'auto' ? (prefersDark ? 'dark' : 'light') : themePref;
+        document.documentElement.setAttribute('data-theme', resolvedTheme);
+        var meta = document.getElementById('themeColorMeta');
+        if (meta) meta.setAttribute('content', resolvedTheme === 'dark' ? '#0b1120' : '#0f766e');
+      } catch (e) {
+        // Ignore restricted storage mode errors
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --bg-elevated: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-pill: #e2e8f0;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --accent: #0f766e;
+      --accent-hover: #0d9488;
+      --accent-soft: rgba(15, 118, 110, 0.12);
+      --accent-text: #ffffff;
+      --hero-bg: linear-gradient(135deg, #0f172a 0%, #0f3d3e 55%, #0f766e 100%);
+      --hero-text: #f8fafc;
+      --hero-muted: rgba(248, 250, 252, 0.76);
+      --ok-color: #16a34a;
+      --ok-bg: rgba(22, 163, 74, 0.12);
+      --danger-color: #dc2626;
+      --danger-bg: rgba(220, 38, 38, 0.12);
+      --warn-color: #d97706;
+      --warn-bg: rgba(217, 119, 6, 0.12);
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 10px 25px -12px rgba(15, 23, 42, 0.18);
+      --shadow-lg: 0 22px 45px -16px rgba(15, 23, 42, 0.32);
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --nav-height: 64px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-elevated: #111827;
+      --bg-subtle: #182235;
+      --bg-pill: #1e293b;
+      --text: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border: #1f2937;
+      --border-strong: #334155;
+      --accent: #14b8a6;
+      --accent-hover: #2dd4bf;
+      --accent-soft: rgba(20, 184, 166, 0.16);
+      --accent-text: #042f2e;
+      --hero-bg: linear-gradient(135deg, #0f172a 0%, #11393b 55%, #0d6e66 100%);
+      --hero-text: #f8fafc;
+      --hero-muted: rgba(248, 250, 252, 0.74);
+      --ok-color: #22c55e;
+      --ok-bg: rgba(34, 197, 94, 0.16);
+      --danger-color: #f87171;
+      --danger-bg: rgba(248, 113, 113, 0.16);
+      --warn-color: #fbbf24;
+      --warn-bg: rgba(251, 191, 36, 0.14);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 12px 28px -12px rgba(0, 0, 0, 0.55);
+      --shadow-lg: 0 24px 48px -16px rgba(0, 0, 0, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang HK", "Noto Sans TC", "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      min-height: 100vh;
+      padding-bottom: calc(var(--nav-height) + 92px + env(safe-area-inset-bottom));
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: 0;
+      background: none;
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Header */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding-top: env(safe-area-inset-top);
+    }
+
+    .header-inner {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .role-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .save-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .save-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #10b981;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .save-dot.is-syncing {
+      background: #0ea5e9;
+      animation: pulseSpin 1s ease-in-out infinite;
+    }
+
+    .save-dot.is-offline {
+      background: #f59e0b;
+    }
+
+    @keyframes pulseSpin {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    @keyframes spinIcon {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .spinning svg {
+      animation: spinIcon 0.9s linear infinite;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Main Container */
+    .main-wrap {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Demo Banner */
+    .demo-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 14px;
+      margin-bottom: 14px;
+      border-radius: var(--radius-md);
+      background: var(--warn-bg);
+      border: 1px solid color-mix(in srgb, var(--warn-color) 35%, transparent);
+      font-size: 13px;
+    }
+
+    .demo-banner strong {
+      color: var(--warn-color);
+    }
+
+    .demo-clear-btn {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--warn-color);
+      color: #ffffff;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Hero Summary */
+    .hero-card {
+      background: var(--hero-bg);
+      color: var(--hero-text);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hero-label {
+      font-size: 12px;
+      color: var(--hero-muted);
+      font-weight: 500;
+    }
+
+    .hero-amount {
+      margin-top: 8px;
+      font-size: clamp(28px, 6vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+    }
+
+    .hero-stats-strip {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .hero-stat-label {
+      font-size: 11px;
+      color: var(--hero-muted);
+    }
+
+    .hero-stat-val {
+      margin-top: 3px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .share-track {
+      margin-top: 14px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      display: flex;
+      gap: 2px;
+    }
+
+    .share-seg {
+      height: 100%;
+      transition: width 0.25s ease;
+    }
+
+    /* Monthly Strip */
+    .month-card {
+      margin-top: 14px;
+      padding: 15px 16px;
+    }
+
+    .month-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .month-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .month-meta {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .pending-plans {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .quick-plan-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .quick-plan-btn:hover {
+      background: color-mix(in srgb, var(--accent) 20%, transparent);
+    }
+
+    .quick-plan-btn:active {
+      transform: scale(0.97);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Section Header */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 20px 2px 10px;
+      gap: 12px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .text-btn {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      padding: 6px 10px;
+      border-radius: 9px;
+    }
+
+    .text-btn:hover {
+      background: var(--accent-soft);
+    }
+
+    /* Account Cards Grid */
+    .accounts-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .accounts-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .account-card {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.15s ease;
+      cursor: pointer;
+    }
+
+    .account-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .acc-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .acc-title-wrap {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .acc-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+
+    .acc-name {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .acc-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    .acc-badges {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--bg-pill);
+      color: var(--text-secondary);
+    }
+
+    .badge-ok {
+      background: var(--ok-bg);
+      color: var(--ok-color);
+    }
+
+    .acc-edit-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+    }
+
+    .acc-edit-btn:hover {
+      background: var(--bg-pill);
+      color: var(--text);
+    }
+
+    .acc-deposit-box {
+      padding: 12px 14px;
+      border-radius: 13px;
+      background: var(--bg-subtle);
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .acc-total-val {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .metric-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .acc-latest {
+      text-align: right;
+    }
+
+    .acc-latest-date {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .acc-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .acc-actions.single-col {
+      grid-template-columns: 1fr;
+    }
+
+    .btn-soft {
+      padding: 9px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-align: center;
+    }
+
+    .btn-soft:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-pill);
+    }
+
+    .btn-soft-accent {
+      background: var(--accent-soft);
+      border-color: transparent;
+      color: var(--accent);
+    }
+
+    .btn-soft-accent:hover {
+      background: color-mix(in srgb, var(--accent) 20%, transparent);
+    }
+
+    /* Empty / Onboarding */
+    .empty-card {
+      padding: 32px 20px;
+      text-align: center;
+    }
+
+    .empty-card h2 {
+      margin: 12px 0 6px;
+      font-size: 20px;
+    }
+
+    .empty-card p {
+      margin: 0 auto 20px;
+      max-width: 400px;
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .btn-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      padding: 11px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--accent);
+      color: var(--accent-text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      padding: 11px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+    }
+
+    .btn-danger {
+      padding: 11px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--danger-bg);
+      color: var(--danger-color);
+    }
+
+    /* Records View */
+    .pill-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 2px 8px;
+      scrollbar-width: none;
+    }
+
+    .pill-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .filter-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .summary-strip {
+      margin-top: 8px;
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .summary-val {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .controls-bar {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .input-ctrl, .select-ctrl {
+      padding: 9px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      font-size: 13px;
+    }
+
+    .search-ctrl {
+      flex: 1;
+      min-width: 160px;
+    }
+
+    .month-group {
+      margin-top: 16px;
+    }
+
+    .month-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .records-list {
+      overflow: hidden;
+    }
+
+    .record-row {
+      width: 100%;
+      text-align: left;
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.12s ease;
+    }
+
+    .record-row:last-child {
+      border-bottom: 0;
+    }
+
+    .record-row.is-clickable:hover {
+      background: var(--bg-subtle);
+    }
+
+    .record-row.is-readonly {
+      cursor: default;
+    }
+
+    .record-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .record-title {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .record-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    .record-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .record-amt {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .record-base {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Bottom Navigation & FAB (2 Tabs) */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .bottom-nav-inner {
+      max-width: 760px;
+      margin: 0 auto;
+      height: var(--nav-height);
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .nav-btn.active {
+      color: var(--accent);
+    }
+
+    .fab {
+      position: fixed;
+      right: max(18px, calc(50% - 380px + 18px));
+      bottom: calc(var(--nav-height) + 16px + env(safe-area-inset-bottom));
+      z-index: 35;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 13px 18px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: var(--shadow-lg);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .fab:hover {
+      background: var(--accent-hover);
+    }
+
+    .fab:active {
+      transform: scale(0.96);
+    }
+
+    /* Modal / Bottom Sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(2, 6, 23, 0.56);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    @media (min-width: 560px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 20px;
+      }
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--bg-elevated);
+      border-radius: 22px 22px 0 0;
+      padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+      box-shadow: var(--shadow-lg);
+      border: 1px solid var(--border);
+    }
+
+    @media (min-width: 560px) {
+      .modal-panel {
+        border-radius: 22px;
+        padding: 22px;
+      }
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .form-input, .form-select {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      font-size: 15px;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-pill);
+      padding: 3px;
+      border-radius: 11px;
+    }
+
+    .segmented button {
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .segmented button.active {
+      background: var(--bg-elevated);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+
+    .swatch-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      transition: transform 0.1s ease;
+    }
+
+    .swatch-btn.active {
+      border-color: var(--text);
+      transform: scale(1.12);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .select-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .select-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .modal-actions .btn-primary {
+      flex: 1;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 18px 0;
+    }
+
+    .settings-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+    }
+
+    .sync-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--nav-height) + 80px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(16px);
+      z-index: 80;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 16px;
+      border-radius: 999px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      max-width: calc(100vw - 32px);
+    }
+
+    [data-theme="dark"] .toast {
+      background: #f8fafc;
+      color: #0f172a;
+    }
+
+    .toast.show {
+      display: inline-flex;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast-undo {
+      font-weight: 700;
+      color: #2dd4bf;
+    }
+
+    [data-theme="dark"] .toast-undo {
+      color: #0f766e;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img class="brand-icon" src="./icon.svg" alt="月供記數本" />
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>月供股票記數本</h1>
+            <span id="viewerBadge" class="role-pill hidden">只讀共享</span>
+          </div>
+          <div class="save-status" id="saveStatus">
+            <span class="save-dot" id="saveDot"></span>
+            <span id="saveStatusText">已本機離線儲存</span>
+          </div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn hidden" id="btnSync" type="button" title="立即同步最新紀錄" aria-label="立即同步最新紀錄">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        </button>
+        <button class="icon-btn" id="btnPrivacy" type="button" title="私隱遮罩金額" aria-label="切換私隱遮罩">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <button class="icon-btn" id="btnTheme" type="button" title="切換深色／淺色模式" aria-label="切換深色或淺色模式">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+        <button class="icon-btn" id="btnSettings" type="button" title="設定與備份" aria-label="設定與備份">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <div id="demoBanner" class="demo-banner hidden">
+      <div><strong>示範模式</strong>：目前顯示預設範例資料，你可隨時試用或清除。</div>
+      <button type="button" class="demo-clear-btn" id="btnClearDemo">清除示範資料</button>
+    </div>
+
+    <section id="viewDashboard"></section>
+    <section id="viewRecords" class="hidden"></section>
+  </main>
+
+  <button type="button" class="fab" id="btnFabAdd">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    <span>記一筆</span>
+  </button>
+
+  <nav class="bottom-nav" aria-label="主導覽列">
+    <div class="bottom-nav-inner">
+      <button type="button" class="nav-btn active" data-tab="dashboard">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        <span>總覽</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="records">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        <span>入數紀錄</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal Backdrop -->
+  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div id="modalPanel" class="modal-panel"></div>
+  </div>
+
+  <!-- Hidden file input for JSON restore -->
+  <input type="file" id="importJsonInput" accept="application/json,.json" class="hidden" />
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span id="toastMsg"></span>
+    <button type="button" id="toastUndo" class="toast-undo hidden">復原</button>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'stock_dca_tracker_v1';
+      var PREFS_KEY = 'stock_dca_prefs_v1';
+      var IS_HTTP = location.protocol.startsWith('http');
+      var CURRENCIES = ['HKD', 'USD', 'CNY', 'GBP', 'JPY'];
+      var DEFAULT_FX = { HKD: 1, USD: 7.78, CNY: 1.07, GBP: 9.85, JPY: 0.052 };
+      var COLOR_PALETTE = [
+        '#0f766e', '#0ea5e9', '#6366f1', '#8b5cf6',
+        '#ec4899', '#f59e0b', '#10b981', '#64748b'
+      ];
+
+      var prefs = loadPrefs();
+      var state = loadState();
+      var syncState = {
+        enabled: false,
+        configured: false,
+        role: 'editor',
+        revision: 0,
+        updatedAt: null,
+        pendingSync: false,
+        syncing: false,
+        offline: false
+      };
+      var pushQueue = Promise.resolve();
+      var ui = {
+        tab: 'dashboard',
+        filterAccountId: 'all',
+        filterYear: 'all',
+        searchQuery: ''
+      };
+      var undoPayload = null;
+      var toastTimer = null;
+
+      function isViewer() {
+        return syncState.enabled && syncState.role === 'viewer';
+      }
+
+      // ---------- Utilities ----------
+      function round2(n) {
+        var num = Number(n);
+        if (!Number.isFinite(num)) return 0;
+        return Math.round(num * 100) / 100;
+      }
+
+      function uid(prefix) {
+        return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function todayStr() {
+        var d = new Date();
+        var m = String(d.getMonth() + 1).padStart(2, '0');
+        var day = String(d.getDate()).padStart(2, '0');
+        return d.getFullYear() + '-' + m + '-' + day;
+      }
+
+      function currentMonthPrefix() {
+        return todayStr().slice(0, 7);
+      }
+
+      function hhmmStr(iso) {
+        var d = iso ? new Date(iso) : new Date();
+        if (Number.isNaN(d.getTime())) d = new Date();
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function currencySymbol(cur) {
+        switch (cur) {
+          case 'USD': return 'US$';
+          case 'CNY': return '¥';
+          case 'GBP': return '£';
+          case 'JPY': return '¥';
+          default: return '$';
+        }
+      }
+
+      function formatMoney(amount, currency, maskCheck) {
+        if (maskCheck !== false && prefs.privacyMode) return '••••';
+        var cur = currency || state.baseCurrency || 'HKD';
+        var val = round2(amount);
+        var abs = Math.abs(val);
+        var maxFrac = cur === 'JPY' ? 0 : (abs % 1 === 0 ? 0 : 2);
+        var formatted = abs.toLocaleString('en-HK', {
+          minimumFractionDigits: maxFrac,
+          maximumFractionDigits: maxFrac
+        });
+        return (val < 0 ? '-' : '') + currencySymbol(cur) + formatted;
+      }
+
+      function toBase(amount, currency) {
+        var cur = currency || 'HKD';
+        var rate = Number((state.fxRates && state.fxRates[cur]) || DEFAULT_FX[cur] || 1);
+        return round2((Number(amount) || 0) * rate);
+      }
+
+      // ---------- Device Preferences & Portfolio Storage ----------
+      function loadPrefs() {
+        try {
+          var raw = localStorage.getItem(PREFS_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            return {
+              theme: ['auto', 'light', 'dark'].indexOf(parsed.theme) >= 0 ? parsed.theme : 'auto',
+              privacyMode: Boolean(parsed.privacyMode)
+            };
+          }
+          // Legacy migration fallback
+          var legacyRaw = localStorage.getItem(STORAGE_KEY);
+          if (legacyRaw) {
+            var legacy = JSON.parse(legacyRaw);
+            return {
+              theme: ['auto', 'light', 'dark'].indexOf(legacy.theme) >= 0 ? legacy.theme : 'auto',
+              privacyMode: Boolean(legacy.privacyMode)
+            };
+          }
+        } catch (e) {}
+        return { theme: 'auto', privacyMode: false };
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+        } catch (e) {}
+      }
+
+      function defaultState() {
+        return {
+          version: 1,
+          baseCurrency: 'HKD',
+          fxRates: Object.assign({}, DEFAULT_FX),
+          isDemo: false,
+          lastBackupAt: null,
+          accounts: [],
+          records: []
+        };
+      }
+
+      function sanitizeState(raw) {
+        var base = defaultState();
+        if (!raw || typeof raw !== 'object') return base;
+        base.baseCurrency = 'HKD';
+        base.fxRates = Object.assign({}, DEFAULT_FX, raw.fxRates || {});
+        base.isDemo = Boolean(raw.isDemo);
+        base.lastBackupAt = raw.lastBackupAt || null;
+        base.accounts = Array.isArray(raw.accounts) ? raw.accounts.map(function (a) {
+          return {
+            id: String(a.id || uid('acc')),
+            name: String(a.name || '未命名戶口'),
+            brokerNote: String(a.brokerNote || ''),
+            currency: CURRENCIES.indexOf(a.currency) >= 0 ? a.currency : 'HKD',
+            color: String(a.color || COLOR_PALETTE[0]),
+            monthlyPlanAmount: a.monthlyPlanAmount ? round2(a.monthlyPlanAmount) : 0,
+            archived: Boolean(a.archived),
+            createdAt: a.createdAt || new Date().toISOString()
+          };
+        }) : [];
+        base.records = Array.isArray(raw.records) ? raw.records.map(function (r) {
+          return {
+            id: String(r.id || uid('rec')),
+            accountId: String(r.accountId || ''),
+            type: r.type === 'withdrawal' ? 'withdrawal' : 'deposit',
+            date: String(r.date || todayStr()).slice(0, 10),
+            amount: Math.abs(round2(r.amount || 0)),
+            note: String(r.note || ''),
+            createdAt: r.createdAt || new Date().toISOString()
+          };
+        }) : [];
+        return base;
+      }
+
+      function loadState() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          return sanitizeState(JSON.parse(raw));
+        } catch (e) {
+          return defaultState();
+        }
+      }
+
+      function saveLocalOnly() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          showToast('儲存失敗：瀏覽器儲存空間不足或處於無痕模式');
+        }
+      }
+
+      function updateStatusUI(customLabel) {
+        var dot = document.getElementById('saveDot');
+        var textEl = document.getElementById('saveStatusText');
+        var syncBtn = document.getElementById('btnSync');
+        var viewerBadge = document.getElementById('viewerBadge');
+        var fab = document.getElementById('btnFabAdd');
+
+        if (syncBtn) {
+          syncBtn.classList.toggle('hidden', !syncState.enabled);
+          syncBtn.classList.toggle('spinning', syncState.syncing);
+        }
+        if (viewerBadge) {
+          viewerBadge.classList.toggle('hidden', !isViewer());
+        }
+        if (fab) {
+          fab.classList.toggle('hidden', isViewer());
+        }
+
+        if (!dot || !textEl) return;
+        dot.classList.remove('is-syncing', 'is-offline');
+
+        if (syncState.syncing) {
+          dot.classList.add('is-syncing');
+          textEl.textContent = '同步中...';
+          return;
+        }
+        if (syncState.enabled) {
+          if (syncState.offline) {
+            dot.classList.add('is-offline');
+            textEl.textContent = syncState.pendingSync ? '離線已暫存（連線後自動同步）' : '離線模式（顯示本機快取）';
+          } else if (isViewer()) {
+            textEl.textContent = '只讀同步 · ' + hhmmStr(syncState.updatedAt);
+          } else {
+            textEl.textContent = '已雲端同步 · ' + hhmmStr(syncState.updatedAt);
+          }
+          return;
+        }
+        textEl.textContent = (customLabel || '已本機離線儲存') + ' · ' + hhmmStr();
+      }
+
+      function saveState(label) {
+        saveLocalOnly();
+        if (syncState.enabled && !isViewer()) {
+          syncState.pendingSync = true;
+          updateStatusUI(label);
+          queuePushToCloud();
+        } else {
+          updateStatusUI(label);
+        }
+      }
+
+      function applyTheme() {
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = prefs.theme === 'auto' ? (prefersDark ? 'dark' : 'light') : prefs.theme;
+        document.documentElement.setAttribute('data-theme', resolved);
+        var meta = document.getElementById('themeColorMeta');
+        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0b1120' : '#0f766e');
+
+        var privBtn = document.getElementById('btnPrivacy');
+        if (privBtn) privBtn.classList.toggle('active', prefs.privacyMode);
+      }
+
+      // ---------- Cloud Sync Engine (Cloudflare KV) ----------
+      function pullFromCloud(opts) {
+        if (!IS_HTTP) return Promise.resolve();
+        var options = opts || {};
+        syncState.syncing = true;
+        updateStatusUI();
+
+        return fetch('./api/state', {
+          method: 'GET',
+          cache: 'no-store',
+          credentials: 'same-origin'
+        }).then(function (res) {
+          if (res.status === 401) {
+            syncState.syncing = false;
+            syncState.offline = true;
+            updateStatusUI();
+            showToast('密碼登入已過期，請重新整理', '重新整理', function () {
+              location.reload();
+            });
+            return;
+          }
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        }).then(function (payload) {
+          if (!payload || !payload.ok) return;
+          syncState.syncing = false;
+          syncState.offline = false;
+          syncState.role = payload.role || 'editor';
+
+          if (!payload.configured) {
+            syncState.enabled = false;
+            syncState.configured = false;
+            updateStatusUI('已本機離線儲存');
+            return;
+          }
+
+          syncState.enabled = true;
+          syncState.configured = true;
+
+          if (payload.data && payload.revision > 0) {
+            if (!syncState.pendingSync || options.forcePull) {
+              state = sanitizeState(payload.data);
+              saveLocalOnly();
+              syncState.revision = payload.revision;
+              syncState.updatedAt = payload.updatedAt;
+              syncState.pendingSync = false;
+              renderAll();
+              if (options.manual) showToast('已同步最新雲端紀錄');
+            }
+          } else {
+            syncState.revision = 0;
+            syncState.updatedAt = null;
+            // First-time migration: push existing non-demo local data to empty cloud KV
+            if (!isViewer() && state.accounts.length > 0 && !state.isDemo) {
+              queuePushToCloud();
+            } else {
+              renderAll();
+            }
+          }
+          updateStatusUI();
+        }).catch(function () {
+          syncState.syncing = false;
+          syncState.offline = true;
+          updateStatusUI();
+          if (options.manual) showToast('未能連接雲端，目前顯示本機快取');
+        });
+      }
+
+      function queuePushToCloud() {
+        pushQueue = pushQueue.then(function () {
+          return pushToCloudInternal();
+        });
+        return pushQueue;
+      }
+
+      function pushToCloudInternal() {
+        if (!IS_HTTP || !syncState.enabled || isViewer()) return Promise.resolve();
+        syncState.syncing = true;
+        updateStatusUI();
+
+        return fetch('./api/state', {
+          method: 'PUT',
+          cache: 'no-store',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            baseRevision: syncState.revision,
+            data: state
+          })
+        }).then(function (res) {
+          return res.json().then(function (payload) {
+            return { status: res.status, payload: payload };
+          });
+        }).then(function (result) {
+          syncState.syncing = false;
+          var status = result.status;
+          var payload = result.payload || {};
+
+          if (status === 401) {
+            syncState.offline = true;
+            syncState.pendingSync = true;
+            updateStatusUI();
+            showToast('密碼登入已過期，請重新整理', '重新整理', function () {
+              location.reload();
+            });
+            return;
+          }
+          if (status === 403) {
+            syncState.role = 'viewer';
+            syncState.pendingSync = false;
+            updateStatusUI();
+            renderAll();
+            showToast('目前為只讀權限，無法修改資料');
+            return;
+          }
+          if (status === 409 && payload.data) {
+            state = sanitizeState(payload.data);
+            saveLocalOnly();
+            syncState.revision = payload.revision || syncState.revision;
+            syncState.updatedAt = payload.updatedAt;
+            syncState.pendingSync = false;
+            syncState.offline = false;
+            updateStatusUI();
+            renderAll();
+            showToast('另一部裝置剛更新咗資料，已載入最新紀錄');
+            return;
+          }
+          if (status >= 200 && status < 300 && payload.ok) {
+            syncState.revision = payload.revision;
+            syncState.updatedAt = payload.updatedAt;
+            syncState.pendingSync = false;
+            syncState.offline = false;
+            updateStatusUI();
+            return;
+          }
+          throw new Error(payload.error || 'sync_failed');
+        }).catch(function () {
+          syncState.syncing = false;
+          syncState.offline = true;
+          syncState.pendingSync = true;
+          updateStatusUI();
+        });
+      }
+
+      // ---------- Calculations ----------
+      function getAccountStats(account) {
+        var monthPrefix = currentMonthPrefix();
+        var grossDeposited = 0;
+        var totalWithdrawn = 0;
+        var recordCount = 0;
+        var thisMonthDeposited = 0;
+        var loggedThisMonth = false;
+        var latestRecord = null;
+
+        for (var i = 0; i < state.records.length; i++) {
+          var r = state.records[i];
+          if (r.accountId !== account.id) continue;
+          recordCount++;
+          if (
+            !latestRecord ||
+            r.date > latestRecord.date ||
+            (r.date === latestRecord.date && (r.createdAt || '') > (latestRecord.createdAt || ''))
+          ) {
+            latestRecord = r;
+          }
+          if (r.type === 'withdrawal') {
+            totalWithdrawn = round2(totalWithdrawn + r.amount);
+          } else {
+            grossDeposited = round2(grossDeposited + r.amount);
+            if (r.date.slice(0, 7) === monthPrefix) {
+              thisMonthDeposited = round2(thisMonthDeposited + r.amount);
+              loggedThisMonth = true;
+            }
+          }
+        }
+
+        var totalDeposited = round2(grossDeposited - totalWithdrawn);
+
+        return {
+          grossDeposited: grossDeposited,
+          totalWithdrawn: totalWithdrawn,
+          totalDeposited: totalDeposited,
+          recordCount: recordCount,
+          thisMonthDeposited: thisMonthDeposited,
+          loggedThisMonth: loggedThisMonth,
+          latestRecord: latestRecord,
+          totalDepositedBase: toBase(totalDeposited, account.currency),
+          thisMonthBase: toBase(thisMonthDeposited, account.currency)
+        };
+      }
+
+      function getGrandStats() {
+        var activeAccounts = state.accounts.filter(function (a) { return !a.archived; });
+        var totalDepositedBase = 0;
+        var totalRecordCount = 0;
+        var thisMonthTotalBase = 0;
+        var loggedAccountsCount = 0;
+        var pendingPlans = [];
+
+        for (var i = 0; i < activeAccounts.length; i++) {
+          var acc = activeAccounts[i];
+          var st = getAccountStats(acc);
+          totalDepositedBase = round2(totalDepositedBase + st.totalDepositedBase);
+          totalRecordCount += st.recordCount;
+          thisMonthTotalBase = round2(thisMonthTotalBase + st.thisMonthBase);
+          if (st.loggedThisMonth) loggedAccountsCount++;
+          if (acc.monthlyPlanAmount > 0 && !st.loggedThisMonth) {
+            pendingPlans.push(acc);
+          }
+        }
+
+        return {
+          activeAccounts: activeAccounts,
+          totalDepositedBase: totalDepositedBase,
+          totalRecordCount: totalRecordCount,
+          thisMonthTotalBase: thisMonthTotalBase,
+          loggedAccountsCount: loggedAccountsCount,
+          activeAccountsCount: activeAccounts.length,
+          pendingPlans: pendingPlans
+        };
+      }
+
+      // ---------- Toast ----------
+      function showToast(msg, undoLabel, undoFn) {
+        var toast = document.getElementById('toast');
+        var msgEl = document.getElementById('toastMsg');
+        var undoBtn = document.getElementById('toastUndo');
+        msgEl.textContent = msg;
+        undoPayload = typeof undoFn === 'function' ? undoFn : null;
+        if (undoPayload) {
+          undoBtn.textContent = undoLabel || '復原';
+          undoBtn.classList.remove('hidden');
+        } else {
+          undoBtn.classList.add('hidden');
+        }
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toast.classList.remove('show');
+          undoPayload = null;
+        }, undoPayload ? 5200 : 2800);
+      }
+
+      document.getElementById('toastUndo').addEventListener('click', function () {
+        if (undoPayload) {
+          var fn = undoPayload;
+          undoPayload = null;
+          document.getElementById('toast').classList.remove('show');
+          fn();
+        }
+      });
+
+      // ---------- Demo Data ----------
+      function loadDemoData() {
+        if (isViewer()) return;
+        var now = new Date();
+        function monthsAgoDate(mAgo, day) {
+          var d = new Date(now.getFullYear(), now.getMonth() - mAgo, day);
+          var mm = String(d.getMonth() + 1).padStart(2, '0');
+          var dd = String(d.getDate()).padStart(2, '0');
+          return d.getFullYear() + '-' + mm + '-' + dd;
+        }
+
+        var a1 = {
+          id: 'acc_demo_futu',
+          name: '富途牛牛',
+          brokerNote: '月供 2800.HK / 0388.HK',
+          currency: 'HKD',
+          color: '#f59e0b',
+          monthlyPlanAmount: 4000,
+          archived: false,
+          createdAt: now.toISOString()
+        };
+        var a2 = {
+          id: 'acc_demo_ib',
+          name: 'Interactive Brokers',
+          brokerNote: '月供 VOO / QQQM',
+          currency: 'USD',
+          color: '#0ea5e9',
+          monthlyPlanAmount: 600,
+          archived: false,
+          createdAt: now.toISOString()
+        };
+        var a3 = {
+          id: 'acc_demo_bank',
+          name: '中銀月供股票',
+          brokerNote: '月供 0005.HK / 0939.HK',
+          currency: 'HKD',
+          color: '#0f766e',
+          monthlyPlanAmount: 2500,
+          archived: false,
+          createdAt: now.toISOString()
+        };
+
+        var recs = [];
+        for (var m = 5; m >= 0; m--) {
+          recs.push({
+            id: uid('rec'), accountId: a1.id, type: 'deposit',
+            date: monthsAgoDate(m, 5), amount: 4000, note: '月供 2800.HK', createdAt: now.toISOString()
+          });
+          recs.push({
+            id: uid('rec'), accountId: a2.id, type: 'deposit',
+            date: monthsAgoDate(m, 8), amount: 600, note: '月供 VOO', createdAt: now.toISOString()
+          });
+          if (m > 0) {
+            recs.push({
+              id: uid('rec'), accountId: a3.id, type: 'deposit',
+              date: monthsAgoDate(m, 10), amount: 2500, note: '銀行自動月供', createdAt: now.toISOString()
+            });
+          }
+        }
+
+        state.isDemo = true;
+        state.accounts = [a1, a2, a3];
+        state.records = recs;
+        saveState('已載入示範資料');
+        renderAll();
+        showToast('已載入 3 個示範戶口，隨時可一鍵清除');
+      }
+
+      // ---------- Render: Dashboard ----------
+      function renderDashboard() {
+        var root = document.getElementById('viewDashboard');
+        var grand = getGrandStats();
+        var viewer = isViewer();
+
+        if (grand.activeAccountsCount === 0) {
+          root.innerHTML = '' +
+            '<div class="card empty-card">' +
+              '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>' +
+              '<h2>' + (viewer ? '暫時未有月供紀錄' : '開始記錄你嘅月供入數') + '</h2>' +
+              '<p>' + (viewer ? '目前空間尚未建立戶口或入數紀錄，等管理員入數後撳右上角同步即可睇到。' : '建立幾個你用緊嘅券商或銀行月供戶口，以後每次入數一撳即記，隨時一眼睇清「每個戶口總共入咗幾多」同「幾時入過數」。') + '</p>' +
+              (!viewer ? (
+                '<div class="btn-row">' +
+                  '<button type="button" class="btn-primary" id="btnEmptyAddAcc">+ 新增第一個戶口</button>' +
+                  '<button type="button" class="btn-secondary" id="btnEmptyDemo">載入示範資料試玩</button>' +
+                '</div>'
+              ) : '') +
+            '</div>';
+          var addBtn = document.getElementById('btnEmptyAddAcc');
+          var demoBtn = document.getElementById('btnEmptyDemo');
+          if (addBtn) addBtn.addEventListener('click', function () { openAccountModal(); });
+          if (demoBtn) demoBtn.addEventListener('click', loadDemoData);
+          return;
+        }
+
+        // Proportion bar across accounts
+        var shareSegments = '';
+        if (grand.totalDepositedBase > 0) {
+          shareSegments = grand.activeAccounts.map(function (acc) {
+            var st = getAccountStats(acc);
+            if (st.totalDepositedBase <= 0) return '';
+            var pct = (st.totalDepositedBase / grand.totalDepositedBase) * 100;
+            return '<div class="share-seg" style="width:' + pct.toFixed(1) + '%;background:' + escapeHtml(acc.color) + '" title="' + escapeHtml(acc.name) + '"></div>';
+          }).join('');
+        }
+
+        var pendingHtml = '';
+        if (!viewer) {
+          if (grand.pendingPlans.length > 0) {
+            pendingHtml = '<div class="pending-plans">' +
+              grand.pendingPlans.map(function (acc) {
+                return '<button type="button" class="quick-plan-btn" data-quick-plan="' + escapeHtml(acc.id) + '">' +
+                  '<span class="dot" style="background:' + escapeHtml(acc.color) + '"></span>' +
+                  '<span>一鍵記 ' + escapeHtml(acc.name) + ' ' + escapeHtml(formatMoney(acc.monthlyPlanAmount, acc.currency)) + '</span>' +
+                '</button>';
+              }).join('') +
+            '</div>';
+          } else {
+            pendingHtml = '<div style="margin-top:8px;font-size:12px;color:var(--text-muted);">有設定固定月供金額嘅戶口今個月已全部入數 ✓</div>';
+          }
+        }
+
+        var cardsHtml = grand.activeAccounts.map(function (acc) {
+          var st = getAccountStats(acc);
+          var foreignSub = acc.currency !== state.baseCurrency
+            ? '<div class="metric-sub tabular">≈ ' + escapeHtml(formatMoney(st.totalDepositedBase, state.baseCurrency)) + '</div>'
+            : '';
+
+          var latestHtml = st.latestRecord
+            ? '<div class="acc-latest">' +
+                '<div class="metric-label">最近入數</div>' +
+                '<div class="acc-latest-date tabular">' + escapeHtml(st.latestRecord.date) + '</div>' +
+                '<div class="metric-sub tabular">' + (st.latestRecord.type === 'withdrawal' ? '-' : '+') + escapeHtml(formatMoney(st.latestRecord.amount, acc.currency)) + '</div>' +
+              '</div>'
+            : '<div class="acc-latest">' +
+                '<div class="metric-label">最近入數</div>' +
+                '<div class="metric-sub">尚未有紀錄</div>' +
+              '</div>';
+
+          var actionsHtml = viewer
+            ? '<div class="acc-actions single-col">' +
+                '<button type="button" class="btn-soft" data-view-rec="' + escapeHtml(acc.id) + '">睇入數紀錄</button>' +
+              '</div>'
+            : '<div class="acc-actions">' +
+                '<button type="button" class="btn-soft btn-soft-accent" data-add-rec="' + escapeHtml(acc.id) + '">+ 入數</button>' +
+                '<button type="button" class="btn-soft" data-view-rec="' + escapeHtml(acc.id) + '">睇入數紀錄</button>' +
+              '</div>';
+
+          return '<div class="card account-card" data-card-acc="' + escapeHtml(acc.id) + '">' +
+            '<div class="acc-head">' +
+              '<div class="acc-title-wrap">' +
+                '<span class="acc-dot" style="background:' + escapeHtml(acc.color) + '"></span>' +
+                '<div>' +
+                  '<div class="acc-name">' + escapeHtml(acc.name) + '</div>' +
+                  (acc.brokerNote ? '<div class="acc-sub">' + escapeHtml(acc.brokerNote) + '</div>' : '') +
+                '</div>' +
+              '</div>' +
+              '<div class="acc-badges">' +
+                (acc.currency !== state.baseCurrency ? '<span class="badge">' + escapeHtml(acc.currency) + '</span>' : '') +
+                (st.loggedThisMonth ? '<span class="badge badge-ok">本月已供</span>' : '') +
+                (!viewer ? '<button type="button" class="acc-edit-btn" data-edit-acc="' + escapeHtml(acc.id) + '" title="編輯戶口" aria-label="編輯戶口">✎</button>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="acc-deposit-box">' +
+              '<div>' +
+                '<div class="metric-label">累計共入（' + st.recordCount + ' 筆）</div>' +
+                '<div class="acc-total-val tabular">' + escapeHtml(formatMoney(st.totalDeposited, acc.currency)) + '</div>' +
+                foreignSub +
+              '</div>' +
+              latestHtml +
+            '</div>' +
+            actionsHtml +
+          '</div>';
+        }).join('');
+
+        root.innerHTML = '' +
+          '<div class="hero-card">' +
+            '<div class="hero-top">' +
+              '<div class="hero-label">全部戶口總共入咗（折合 HKD）</div>' +
+              '<span class="badge" style="background:rgba(255,255,255,0.14);color:#fff;">' + grand.activeAccountsCount + ' 個戶口</span>' +
+            '</div>' +
+            '<div class="hero-amount tabular">' + escapeHtml(formatMoney(grand.totalDepositedBase, 'HKD')) + '</div>' +
+            '<div class="hero-stats-strip">' +
+              '<div><div class="hero-stat-label">戶口數目</div><div class="hero-stat-val tabular">' + grand.activeAccountsCount + ' 個</div></div>' +
+              '<div><div class="hero-stat-label">總紀錄筆數</div><div class="hero-stat-val tabular">' + grand.totalRecordCount + ' 筆</div></div>' +
+              '<div><div class="hero-stat-label">本月已入</div><div class="hero-stat-val tabular">' + escapeHtml(formatMoney(grand.thisMonthTotalBase, 'HKD')) + '</div></div>' +
+            '</div>' +
+            (shareSegments ? '<div class="share-track" aria-hidden="true">' + shareSegments + '</div>' : '') +
+          '</div>' +
+
+          '<div class="card month-card">' +
+            '<div class="month-head">' +
+              '<div class="month-title">本月月供進度（' + escapeHtml(currentMonthPrefix()) + '）</div>' +
+              '<div class="month-meta tabular">' + grand.loggedAccountsCount + '/' + grand.activeAccountsCount + ' 戶口本月已入</div>' +
+            '</div>' +
+            pendingHtml +
+          '</div>' +
+
+          '<div class="section-head">' +
+            '<h2>各戶口入數總計</h2>' +
+            (!viewer ? '<button type="button" class="text-btn" id="btnAddAccountTop">+ 新增戶口</button>' : '') +
+          '</div>' +
+
+          '<div class="accounts-grid">' + cardsHtml + '</div>';
+
+        var topAdd = document.getElementById('btnAddAccountTop');
+        if (topAdd) topAdd.addEventListener('click', function () { openAccountModal(); });
+
+        root.querySelectorAll('[data-quick-plan]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            quickLogMonthlyPlan(btn.getAttribute('data-quick-plan'));
+          });
+        });
+        root.querySelectorAll('[data-edit-acc]').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            openAccountModal(btn.getAttribute('data-edit-acc'));
+          });
+        });
+        root.querySelectorAll('[data-add-rec]').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            openRecordModal({ accountId: btn.getAttribute('data-add-rec') });
+          });
+        });
+        root.querySelectorAll('[data-view-rec]').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            jumpToAccountRecords(btn.getAttribute('data-view-rec'));
+          });
+        });
+        root.querySelectorAll('[data-card-acc]').forEach(function (card) {
+          card.addEventListener('click', function () {
+            jumpToAccountRecords(card.getAttribute('data-card-acc'));
+          });
+        });
+      }
+
+      function jumpToAccountRecords(accountId) {
+        ui.filterAccountId = accountId;
+        switchTab('records');
+      }
+
+      function quickLogMonthlyPlan(accountId) {
+        if (isViewer()) return;
+        var acc = state.accounts.find(function (a) { return a.id === accountId; });
+        if (!acc || !acc.monthlyPlanAmount) return;
+        var rec = {
+          id: uid('rec'),
+          accountId: acc.id,
+          type: 'deposit',
+          date: todayStr(),
+          amount: round2(acc.monthlyPlanAmount),
+          note: '每月固定月供',
+          createdAt: new Date().toISOString()
+        };
+        state.records.push(rec);
+        saveState('已記錄月供');
+        renderAll();
+        showToast('已記 ' + acc.name + ' ' + formatMoney(rec.amount, acc.currency), '復原', function () {
+          state.records = state.records.filter(function (r) { return r.id !== rec.id; });
+          saveState('已復原');
+          renderAll();
+        });
+      }
+
+      // ---------- Render: Records ----------
+      function renderRecords() {
+        var root = document.getElementById('viewRecords');
+        var viewer = isViewer();
+        var accMap = {};
+        state.accounts.forEach(function (a) { accMap[a.id] = a; });
+
+        var pillsHtml = '<button type="button" class="filter-pill ' + (ui.filterAccountId === 'all' ? 'active' : '') + '" data-filter-acc="all">全部戶口</button>' +
+          state.accounts.map(function (a) {
+            return '<button type="button" class="filter-pill ' + (ui.filterAccountId === a.id ? 'active' : '') + '" data-filter-acc="' + escapeHtml(a.id) + '">' +
+              '<span class="dot" style="background:' + escapeHtml(a.color) + '"></span>' +
+              '<span>' + escapeHtml(a.name) + '</span>' +
+            '</button>';
+          }).join('');
+
+        var summaryDeposited = '';
+        var summaryCount = 0;
+        var summaryLatest = '—';
+
+        if (ui.filterAccountId === 'all') {
+          var grand = getGrandStats();
+          summaryDeposited = formatMoney(grand.totalDepositedBase, 'HKD');
+          summaryCount = state.records.length;
+          var latestAll = state.records.slice().sort(function (a, b) { return b.date.localeCompare(a.date); })[0];
+          summaryLatest = latestAll ? latestAll.date : '—';
+        } else if (accMap[ui.filterAccountId]) {
+          var target = accMap[ui.filterAccountId];
+          var st = getAccountStats(target);
+          summaryDeposited = formatMoney(st.totalDeposited, target.currency);
+          summaryCount = st.recordCount;
+          summaryLatest = st.latestRecord ? st.latestRecord.date : '—';
+        }
+
+        var yearsSet = {};
+        state.records.forEach(function (r) { yearsSet[r.date.slice(0, 4)] = true; });
+        var years = Object.keys(yearsSet).sort().reverse();
+
+        var q = ui.searchQuery.trim().toLowerCase();
+        var filtered = state.records.filter(function (r) {
+          if (ui.filterAccountId !== 'all' && r.accountId !== ui.filterAccountId) return false;
+          if (ui.filterYear !== 'all' && r.date.slice(0, 4) !== ui.filterYear) return false;
+          if (q) {
+            var accName = (accMap[r.accountId] ? accMap[r.accountId].name : '').toLowerCase();
+            var note = (r.note || '').toLowerCase();
+            if (accName.indexOf(q) === -1 && note.indexOf(q) === -1 && r.date.indexOf(q) === -1) return false;
+          }
+          return true;
+        }).sort(function (a, b) {
+          return b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || '');
+        });
+
+        var listHtml = '';
+        if (filtered.length === 0) {
+          listHtml = '<div class="card empty-card" style="margin-top:14px;">' +
+            '<p style="margin-bottom:14px;">暫時搵唔到符合條件嘅入數紀錄。</p>' +
+            (!viewer ? '<button type="button" class="btn-primary" id="btnRecEmptyAdd">+ 記一筆入數</button>' : '') +
+          '</div>';
+        } else {
+          var groups = {};
+          var groupOrder = [];
+          filtered.forEach(function (r) {
+            var ym = r.date.slice(0, 7);
+            if (!groups[ym]) {
+              groups[ym] = { items: [], subtotalBase: 0, subtotalNative: 0 };
+              groupOrder.push(ym);
+            }
+            groups[ym].items.push(r);
+            var acc = accMap[r.accountId];
+            var signed = r.type === 'withdrawal' ? -r.amount : r.amount;
+            groups[ym].subtotalNative = round2(groups[ym].subtotalNative + signed);
+            groups[ym].subtotalBase = round2(groups[ym].subtotalBase + toBase(signed, acc ? acc.currency : 'HKD'));
+          });
+
+          listHtml = groupOrder.map(function (ym) {
+            var g = groups[ym];
+            var parts = ym.split('-');
+            var title = parts[0] + '年' + Number(parts[1]) + '月';
+            var subCur = ui.filterAccountId !== 'all' && accMap[ui.filterAccountId] ? accMap[ui.filterAccountId].currency : 'HKD';
+            var subVal = ui.filterAccountId !== 'all' ? g.subtotalNative : g.subtotalBase;
+
+            var rows = g.items.map(function (r) {
+              var acc = accMap[r.accountId] || { name: '已刪除戶口', color: '#64748b', currency: 'HKD' };
+              var isW = r.type === 'withdrawal';
+              var amtText = (isW ? '-' : '+') + formatMoney(r.amount, acc.currency);
+              var baseHint = acc.currency !== 'HKD'
+                ? '<div class="record-base tabular">≈ ' + escapeHtml(formatMoney(toBase(r.amount, acc.currency), 'HKD')) + '</div>'
+                : '';
+
+              var rowInner = '<div class="record-left">' +
+                  '<span class="dot" style="background:' + escapeHtml(acc.color) + '"></span>' +
+                  '<div>' +
+                    '<div class="record-title">' +
+                      '<span class="tabular">' + escapeHtml(r.date) + '</span>' +
+                      '<span style="color:var(--text-muted);font-weight:500;">·</span>' +
+                      '<span>' + escapeHtml(acc.name) + '</span>' +
+                      (isW ? '<span class="badge" style="background:var(--danger-bg);color:var(--danger-color);">提款</span>' : '') +
+                    '</div>' +
+                    (r.note ? '<div class="record-meta">' + escapeHtml(r.note) + '</div>' : '') +
+                  '</div>' +
+                '</div>' +
+                '<div class="record-right">' +
+                  '<div class="record-amt tabular" style="color:' + (isW ? 'var(--danger-color)' : 'var(--text)') + '">' + escapeHtml(amtText) + '</div>' +
+                  baseHint +
+                '</div>';
+
+              if (viewer) {
+                return '<div class="record-row is-readonly">' + rowInner + '</div>';
+              }
+              return '<button type="button" class="record-row is-clickable" data-edit-rec="' + escapeHtml(r.id) + '">' + rowInner + '</button>';
+            }).join('');
+
+            return '<div class="month-group">' +
+              '<div class="month-group-head">' +
+                '<span>' + escapeHtml(title) + '（' + g.items.length + ' 筆）</span>' +
+                '<span class="tabular">小計 ' + escapeHtml(formatMoney(subVal, subCur)) + '</span>' +
+              '</div>' +
+              '<div class="card records-list">' + rows + '</div>' +
+            '</div>';
+          }).join('');
+        }
+
+        root.innerHTML = '' +
+          '<div class="pill-scroll">' + pillsHtml + '</div>' +
+          '<div class="card summary-strip">' +
+            '<div><div class="metric-label">累計入數</div><div class="summary-val tabular">' + escapeHtml(summaryDeposited) + '</div></div>' +
+            '<div><div class="metric-label">入數筆數</div><div class="summary-val tabular">' + summaryCount + ' 筆</div></div>' +
+            '<div><div class="metric-label">最近入數</div><div class="summary-val tabular">' + escapeHtml(summaryLatest) + '</div></div>' +
+          '</div>' +
+          '<div class="controls-bar">' +
+            '<select id="filterYearSelect" class="select-ctrl" aria-label="篩選年份">' +
+              '<option value="all"' + (ui.filterYear === 'all' ? ' selected' : '') + '>全部年份</option>' +
+              years.map(function (y) { return '<option value="' + escapeHtml(y) + '"' + (ui.filterYear === y ? ' selected' : '') + '>' + escapeHtml(y) + '年</option>'; }).join('') +
+            '</select>' +
+            '<input id="searchRecordsInput" type="search" class="input-ctrl search-ctrl" placeholder="搜尋備註／股票／日期..." value="' + escapeHtml(ui.searchQuery) + '" />' +
+          '</div>' +
+          listHtml;
+
+        root.querySelectorAll('[data-filter-acc]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            ui.filterAccountId = btn.getAttribute('data-filter-acc');
+            renderRecords();
+          });
+        });
+        document.getElementById('filterYearSelect').addEventListener('change', function (e) {
+          ui.filterYear = e.target.value;
+          renderRecords();
+        });
+        document.getElementById('searchRecordsInput').addEventListener('input', function (e) {
+          ui.searchQuery = e.target.value;
+          renderRecords();
+          var inputEl = document.getElementById('searchRecordsInput');
+          if (inputEl) {
+            inputEl.focus();
+            var len = inputEl.value.length;
+            inputEl.setSelectionRange(len, len);
+          }
+        });
+        root.querySelectorAll('[data-edit-rec]').forEach(function (row) {
+          row.addEventListener('click', function () {
+            openRecordModal({ recordId: row.getAttribute('data-edit-rec') });
+          });
+        });
+        var emptyAdd = document.getElementById('btnRecEmptyAdd');
+        if (emptyAdd) {
+          emptyAdd.addEventListener('click', function () {
+            openRecordModal({ accountId: ui.filterAccountId !== 'all' ? ui.filterAccountId : undefined });
+          });
+        }
+      }
+
+      // ---------- Modals ----------
+      function openModal(html) {
+        var backdrop = document.getElementById('modalBackdrop');
+        var panel = document.getElementById('modalPanel');
+        panel.innerHTML = html;
+        backdrop.classList.add('open');
+      }
+
+      function closeModal() {
+        document.getElementById('modalBackdrop').classList.remove('open');
+      }
+
+      document.getElementById('modalBackdrop').addEventListener('click', function (e) {
+        if (e.target === e.currentTarget) closeModal();
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeModal();
+      });
+
+      // 1. Account Modal
+      function openAccountModal(accountId) {
+        if (isViewer()) return;
+        var existing = accountId ? state.accounts.find(function (a) { return a.id === accountId; }) : null;
+        var selectedColor = existing ? existing.color : COLOR_PALETTE[state.accounts.length % COLOR_PALETTE.length];
+        var recCount = existing ? state.records.filter(function (r) { return r.accountId === existing.id; }).length : 0;
+
+        openModal('' +
+          '<div class="modal-head">' +
+            '<h3>' + (existing ? '編輯戶口' : '新增月供戶口') + '</h3>' +
+            '<button type="button" class="icon-btn" id="btnCloseModal" aria-label="關閉">✕</button>' +
+          '</div>' +
+          '<form id="accountForm">' +
+            '<div class="form-group">' +
+              '<label class="form-label" for="accName">戶口名稱 *</label>' +
+              '<input id="accName" class="form-input" type="text" required placeholder="例如：富途牛牛、IB 美股、中銀月供" value="' + escapeHtml(existing ? existing.name : '') + '" />' +
+            '</div>' +
+            '<div class="form-group">' +
+              '<label class="form-label" for="accNote">月供備註（選填）</label>' +
+              '<input id="accNote" class="form-input" type="text" placeholder="例如：月供 VOO / 2800.HK" value="' + escapeHtml(existing ? existing.brokerNote : '') + '" />' +
+            '</div>' +
+            '<div class="form-grid-2">' +
+              '<div class="form-group">' +
+                '<label class="form-label" for="accCurrency">戶口貨幣</label>' +
+                '<select id="accCurrency" class="form-select">' +
+                  CURRENCIES.map(function (c) {
+                    return '<option value="' + c + '"' + ((existing ? existing.currency : 'HKD') === c ? ' selected' : '') + '>' + c + '</option>';
+                  }).join('') +
+                '</select>' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label class="form-label" for="accPlan">每月預設供款（選填）</label>' +
+                '<input id="accPlan" class="form-input tabular" type="number" step="0.01" min="0" placeholder="例如：3000" value="' + (existing && existing.monthlyPlanAmount ? existing.monthlyPlanAmount : '') + '" />' +
+              '</div>' +
+            '</div>' +
+            '<div class="form-group">' +
+              '<span class="form-label">戶口代表色</span>' +
+              '<div class="swatches">' +
+                COLOR_PALETTE.map(function (c) {
+                  return '<button type="button" class="swatch-btn ' + (c === selectedColor ? 'active' : '') + '" data-color="' + c + '" style="background:' + c + '" aria-label="顏色 ' + c + '"></button>';
+                }).join('') +
+              '</div>' +
+            '</div>' +
+            '<div class="modal-actions">' +
+              (existing ? '<button type="button" class="btn-danger" id="btnDeleteAccount">刪除戶口</button>' : '') +
+              '<button type="submit" class="btn-primary">' + (existing ? '儲存修改' : '建立戶口') + '</button>' +
+            '</div>' +
+          '</form>');
+
+        document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+        document.querySelectorAll('.swatch-btn').forEach(function (sw) {
+          sw.addEventListener('click', function () {
+            selectedColor = sw.getAttribute('data-color');
+            document.querySelectorAll('.swatch-btn').forEach(function (x) { x.classList.remove('active'); });
+            sw.classList.add('active');
+          });
+        });
+
+        if (existing) {
+          document.getElementById('btnDeleteAccount').addEventListener('click', function () {
+            if (!confirm('確定要刪除「' + existing.name + '」？呢個戶口下嘅 ' + recCount + ' 筆入數紀錄都會一併移除。')) return;
+            state.accounts = state.accounts.filter(function (a) { return a.id !== existing.id; });
+            state.records = state.records.filter(function (r) { return r.accountId !== existing.id; });
+            if (ui.filterAccountId === existing.id) ui.filterAccountId = 'all';
+            saveState('已刪除戶口');
+            closeModal();
+            renderAll();
+            showToast('已刪除戶口「' + existing.name + '」');
+          });
+        }
+
+        document.getElementById('accountForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          var name = document.getElementById('accName').value.trim();
+          if (!name) return;
+          var note = document.getElementById('accNote').value.trim();
+          var currency = document.getElementById('accCurrency').value;
+          var plan = round2(document.getElementById('accPlan').value || 0);
+
+          if (existing) {
+            existing.name = name;
+            existing.brokerNote = note;
+            existing.currency = currency;
+            existing.monthlyPlanAmount = plan > 0 ? plan : 0;
+            existing.color = selectedColor;
+            saveState('已更新戶口');
+          } else {
+            state.accounts.push({
+              id: uid('acc'),
+              name: name,
+              brokerNote: note,
+              currency: currency,
+              color: selectedColor,
+              monthlyPlanAmount: plan > 0 ? plan : 0,
+              archived: false,
+              createdAt: new Date().toISOString()
+            });
+            saveState('已新增戶口');
+          }
+          closeModal();
+          renderAll();
+        });
+      }
+
+      // 2. Record Modal (Add / Edit)
+      function openRecordModal(opts) {
+        if (isViewer()) return;
+        var options = opts || {};
+        var active = state.accounts.filter(function (a) { return !a.archived; });
+        if (active.length === 0) {
+          openAccountModal();
+          showToast('請先新增至少一個戶口');
+          return;
+        }
+        var existing = options.recordId ? state.records.find(function (r) { return r.id === options.recordId; }) : null;
+        var selectedAccId = existing ? existing.accountId : (options.accountId || active[0].id);
+        if (!state.accounts.some(function (a) { return a.id === selectedAccId; })) selectedAccId = active[0].id;
+        var selectedType = existing ? existing.type : 'deposit';
+
+        function buildForm() {
+          var selAcc = state.accounts.find(function (a) { return a.id === selectedAccId; }) || active[0];
+
+          openModal('' +
+            '<div class="modal-head">' +
+              '<h3>' + (existing ? '編輯紀錄' : '記一筆入數') + '</h3>' +
+              '<button type="button" class="icon-btn" id="btnCloseModal" aria-label="關閉">✕</button>' +
+            '</div>' +
+            '<form id="recordForm">' +
+              '<div class="form-group">' +
+                '<div class="segmented" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">' +
+                  '<button type="button" class="' + (selectedType === 'deposit' ? 'active' : '') + '" data-rec-type="deposit">入數（月供／加倉）</button>' +
+                  '<button type="button" class="' + (selectedType === 'withdrawal' ? 'active' : '') + '" data-rec-type="withdrawal">提款（扣減本金）</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<span class="form-label">選擇戶口</span>' +
+                '<div class="chip-row">' +
+                  active.map(function (a) {
+                    return '<button type="button" class="select-chip ' + (a.id === selectedAccId ? 'active' : '') + '" data-rec-acc="' + escapeHtml(a.id) + '">' +
+                      '<span class="dot" style="background:' + escapeHtml(a.color) + '"></span>' +
+                      '<span>' + escapeHtml(a.name) + '</span>' +
+                    '</button>';
+                  }).join('') +
+                '</div>' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+                  '<label class="form-label" for="recAmount" style="margin:0;">金額（' + escapeHtml(selAcc.currency) + '）*</label>' +
+                  (selAcc.monthlyPlanAmount > 0 ? '<button type="button" class="text-btn" id="btnApplyPlan" style="padding:2px 8px;font-size:12px;">套用月供 ' + escapeHtml(formatMoney(selAcc.monthlyPlanAmount, selAcc.currency, false)) + '</button>' : '') +
+                '</div>' +
+                '<input id="recAmount" class="form-input tabular" type="number" step="0.01" min="0.01" required placeholder="輸入金額" value="' + (existing ? existing.amount : (selAcc.monthlyPlanAmount || '')) + '" />' +
+              '</div>' +
+              '<div class="form-grid-2">' +
+                '<div class="form-group">' +
+                  '<label class="form-label" for="recDate">入數日期 *</label>' +
+                  '<input id="recDate" class="form-input tabular" type="date" required value="' + escapeHtml(existing ? existing.date : todayStr()) + '" />' +
+                '</div>' +
+                '<div class="form-group">' +
+                  '<label class="form-label" for="recNote">備註／股票代號（選填）</label>' +
+                  '<input id="recNote" class="form-input" type="text" placeholder="例如：月供 VOO" value="' + escapeHtml(existing ? existing.note : '') + '" />' +
+                '</div>' +
+              '</div>' +
+              '<div class="modal-actions">' +
+                (existing ? '<button type="button" class="btn-danger" id="btnDeleteRecord">刪除</button>' : '') +
+                '<button type="submit" class="btn-primary">' + (existing ? '儲存修改' : '確認入數') + '</button>' +
+              '</div>' +
+            '</form>');
+
+          document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+          document.querySelectorAll('[data-rec-type]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              selectedType = btn.getAttribute('data-rec-type');
+              document.querySelectorAll('[data-rec-type]').forEach(function (b) { b.classList.remove('active'); });
+              btn.classList.add('active');
+            });
+          });
+          document.querySelectorAll('[data-rec-acc]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              selectedAccId = btn.getAttribute('data-rec-acc');
+              buildForm();
+            });
+          });
+          var applyBtn = document.getElementById('btnApplyPlan');
+          if (applyBtn) {
+            applyBtn.addEventListener('click', function () {
+              document.getElementById('recAmount').value = selAcc.monthlyPlanAmount;
+            });
+          }
+
+          if (existing) {
+            document.getElementById('btnDeleteRecord').addEventListener('click', function () {
+              var backup = Object.assign({}, existing);
+              state.records = state.records.filter(function (r) { return r.id !== existing.id; });
+              saveState('已刪除紀錄');
+              closeModal();
+              renderAll();
+              showToast('已刪除該筆紀錄', '復原', function () {
+                state.records.push(backup);
+                saveState('已復原');
+                renderAll();
+              });
+            });
+          }
+
+          document.getElementById('recordForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var amt = round2(document.getElementById('recAmount').value);
+            if (!(amt > 0)) return;
+            var date = document.getElementById('recDate').value || todayStr();
+            var note = document.getElementById('recNote').value.trim();
+
+            if (existing) {
+              existing.accountId = selectedAccId;
+              existing.type = selectedType;
+              existing.amount = amt;
+              existing.date = date;
+              existing.note = note;
+              saveState('已更新紀錄');
+              closeModal();
+              renderAll();
+            } else {
+              var newRec = {
+                id: uid('rec'),
+                accountId: selectedAccId,
+                type: selectedType,
+                date: date,
+                amount: amt,
+                note: note,
+                createdAt: new Date().toISOString()
+              };
+              state.records.push(newRec);
+              saveState('已新增紀錄');
+              closeModal();
+              renderAll();
+              showToast('已記 ' + selAcc.name + ' ' + formatMoney(amt, selAcc.currency), '復原', function () {
+                state.records = state.records.filter(function (r) { return r.id !== newRec.id; });
+                saveState('已復原');
+                renderAll();
+              });
+            }
+          });
+        }
+
+        buildForm();
+      }
+
+      // 3. Settings & Backup Modal
+      function openSettingsModal() {
+        var viewer = isViewer();
+        var syncDesc = syncState.enabled
+          ? (viewer ? '雲端只讀共享模式（自動從 Cloudflare KV 拉取最新資料）' : '已開啟 Cloudflare 雲端同步（兩部手機自動同步）')
+          : '本機離線儲存模式（僅儲存於呢部裝置瀏覽器）';
+
+        var fxSection = !viewer ? (
+          '<div class="form-group">' +
+            '<span class="form-label">折算港幣匯率（1 外幣 = ? HKD）</span>' +
+            '<div class="form-grid-2">' +
+              '<div><label class="form-label" for="fxUSD">USD</label><input id="fxUSD" class="form-input tabular" type="number" step="0.0001" value="' + state.fxRates.USD + '" /></div>' +
+              '<div><label class="form-label" for="fxCNY">CNY</label><input id="fxCNY" class="form-input tabular" type="number" step="0.0001" value="' + state.fxRates.CNY + '" /></div>' +
+              '<div><label class="form-label" for="fxGBP">GBP</label><input id="fxGBP" class="form-input tabular" type="number" step="0.0001" value="' + state.fxRates.GBP + '" /></div>' +
+              '<div><label class="form-label" for="fxJPY">JPY</label><input id="fxJPY" class="form-input tabular" type="number" step="0.0001" value="' + state.fxRates.JPY + '" /></div>' +
+            '</div>' +
+            '<button type="button" class="btn-secondary" id="btnSaveFx" style="width:100%;margin-top:10px;">套用匯率設定</button>' +
+          '</div>' +
+          '<div class="divider"></div>'
+        ) : '';
+
+        var backupBtns = viewer
+          ? '<button type="button" class="btn-secondary" id="btnExportJson" style="width:100%;margin-bottom:10px;">匯出 JSON 備份</button>' +
+            '<button type="button" class="btn-secondary" id="btnExportCsv" style="width:100%;">匯出 CSV（Excel 表格）</button>'
+          : '<div class="form-grid-2">' +
+              '<button type="button" class="btn-secondary" id="btnExportJson">匯出 JSON 備份</button>' +
+              '<button type="button" class="btn-secondary" id="btnImportJson">匯入 JSON 還原</button>' +
+            '</div>' +
+            '<button type="button" class="btn-secondary" id="btnExportCsv" style="width:100%;margin-top:10px;">匯出 CSV（Excel 表格）</button>';
+
+        var adminDanger = !viewer ? (
+          '<div class="divider"></div>' +
+          '<div class="settings-item">' +
+            '<div><div style="font-size:14px;font-weight:600;">示範資料</div><div style="font-size:12px;color:var(--text-muted);">載入範例戶口同 6 個月入數紀錄</div></div>' +
+            '<button type="button" class="btn-soft" id="btnLoadDemoFromSettings">載入示範</button>' +
+          '</div>' +
+          '<div class="settings-item">' +
+            '<div><div style="font-size:14px;font-weight:600;color:var(--danger-color);">重設所有資料</div><div style="font-size:12px;color:var(--text-muted);">清除所有戶口與紀錄（無法復原）</div></div>' +
+            '<button type="button" class="btn-danger" id="btnResetAll" style="padding:8px 12px;font-size:12px;">全部清除</button>' +
+          '</div>'
+        ) : '';
+
+        var logoutSection = IS_HTTP ? (
+          '<div class="divider"></div>' +
+          '<form method="POST" action="./__auth/logout">' +
+            '<button type="submit" class="btn-secondary" style="width:100%;">登出密碼鎖（重新鎖定呢部裝置）</button>' +
+          '</form>'
+        ) : '';
+
+        openModal('' +
+          '<div class="modal-head">' +
+            '<h3>設定與備份</h3>' +
+            '<button type="button" class="icon-btn" id="btnCloseModal" aria-label="關閉">✕</button>' +
+          '</div>' +
+          '<div class="sync-box">' +
+            '<strong>同步狀態：</strong>' + escapeHtml(syncDesc) +
+            (syncState.enabled ? '<div style="margin-top:4px;font-size:12px;color:var(--text-muted);">版本 #' + syncState.revision + (syncState.updatedAt ? ' · 最後更新 ' + escapeHtml(hhmmStr(syncState.updatedAt)) : '') + '</div>' : '') +
+          '</div>' +
+          fxSection +
+          '<div class="form-group">' +
+            '<span class="form-label">離線備份與匯出' + (state.lastBackupAt ? '（上次備份：' + escapeHtml(state.lastBackupAt.slice(0, 10)) + '）' : '') + '</span>' +
+            backupBtns +
+          '</div>' +
+          adminDanger +
+          logoutSection);
+
+        document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+        var saveFxBtn = document.getElementById('btnSaveFx');
+        if (saveFxBtn) {
+          saveFxBtn.addEventListener('click', function () {
+            ['USD', 'CNY', 'GBP', 'JPY'].forEach(function (c) {
+              var val = Number(document.getElementById('fx' + c).value);
+              if (Number.isFinite(val) && val > 0) state.fxRates[c] = val;
+            });
+            saveState('已更新匯率');
+            renderAll();
+            showToast('已套用最新匯率');
+          });
+        }
+        document.getElementById('btnExportJson').addEventListener('click', exportJsonBackup);
+        var importBtn = document.getElementById('btnImportJson');
+        if (importBtn) {
+          importBtn.addEventListener('click', function () {
+            document.getElementById('importJsonInput').click();
+          });
+        }
+        document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
+        var loadDemoBtn = document.getElementById('btnLoadDemoFromSettings');
+        if (loadDemoBtn) {
+          loadDemoBtn.addEventListener('click', function () {
+            if (state.accounts.length > 0 && !confirm('載入示範資料會覆蓋目前列表，建議先匯出 JSON 備份。確定繼續？')) return;
+            closeModal();
+            loadDemoData();
+          });
+        }
+        var resetBtn = document.getElementById('btnResetAll');
+        if (resetBtn) {
+          resetBtn.addEventListener('click', function () {
+            if (!confirm('確定要清除所有戶口同紀錄？')) return;
+            if (!confirm('再次確認：清除後無法復原，確定清空？')) return;
+            state = defaultState();
+            saveState('已清空資料');
+            closeModal();
+            renderAll();
+            showToast('已清空所有資料');
+          });
+        }
+      }
+
+      // ---------- Backup / Export ----------
+      function downloadTextFile(filename, content, mimeType) {
+        var blob = new Blob([content], { type: mimeType });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+
+      function exportJsonBackup() {
+        if (!isViewer()) {
+          state.lastBackupAt = new Date().toISOString();
+          saveState('已備份');
+        }
+        downloadTextFile('stock-dca-backup-' + todayStr() + '.json', JSON.stringify(state, null, 2), 'application/json;charset=utf-8');
+        showToast('已下載 JSON 備份檔');
+      }
+
+      function csvEscape(val) {
+        var s = String(val == null ? '' : val);
+        if (/[",\n\r]/.test(s)) {
+          return '"' + s.replace(/"/g, '""') + '"';
+        }
+        return s;
+      }
+
+      function exportCsv() {
+        var accMap = {};
+        state.accounts.forEach(function (a) { accMap[a.id] = a; });
+        var lines = ['日期,戶口,類型,貨幣,金額,折合HKD,備註'];
+        var sorted = state.records.slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
+        sorted.forEach(function (r) {
+          var acc = accMap[r.accountId] || { name: '已刪除戶口', currency: 'HKD' };
+          var typeLabel = r.type === 'withdrawal' ? '提款' : '入數';
+          var signed = r.type === 'withdrawal' ? -r.amount : r.amount;
+          var hkd = toBase(signed, acc.currency);
+          lines.push([
+            csvEscape(r.date),
+            csvEscape(acc.name),
+            csvEscape(typeLabel),
+            csvEscape(acc.currency),
+            csvEscape(signed),
+            csvEscape(hkd),
+            csvEscape(r.note || '')
+          ].join(','));
+        });
+        downloadTextFile('stock-dca-records-' + todayStr() + '.csv', '\uFEFF' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+        showToast('已匯出 CSV 表格');
+      }
+
+      document.getElementById('importJsonInput').addEventListener('change', function (e) {
+        if (isViewer()) return;
+        var file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var parsed = JSON.parse(String(reader.result || '{}'));
+            if (!parsed || !Array.isArray(parsed.accounts) || !Array.isArray(parsed.records)) {
+              alert('備份檔格式不正確，請選擇由本 App 匯出嘅 JSON 檔案。');
+              return;
+            }
+            if (!confirm('確定要還原呢份備份？（共有 ' + parsed.accounts.length + ' 個戶口、' + parsed.records.length + ' 筆紀錄，會取代目前資料）')) return;
+            state = sanitizeState(parsed);
+            saveState('已還原備份');
+            closeModal();
+            renderAll();
+            showToast('備份還原成功');
+          } catch (err) {
+            alert('無法讀取 JSON 檔案：' + err.message);
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+
+      // ---------- Navigation & Global Events ----------
+      function switchTab(tab) {
+        ui.tab = tab;
+        document.getElementById('viewDashboard').classList.toggle('hidden', tab !== 'dashboard');
+        document.getElementById('viewRecords').classList.toggle('hidden', tab !== 'records');
+        document.querySelectorAll('.nav-btn').forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+        });
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+
+      function renderAll() {
+        updateStatusUI();
+        document.getElementById('demoBanner').classList.toggle('hidden', !state.isDemo || isViewer());
+        if (ui.tab === 'dashboard') renderDashboard();
+        else if (ui.tab === 'records') renderRecords();
+      }
+
+      document.querySelectorAll('.nav-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          switchTab(btn.getAttribute('data-tab'));
+        });
+      });
+
+      document.getElementById('btnFabAdd').addEventListener('click', function () {
+        var preAcc = (ui.tab === 'records' && ui.filterAccountId !== 'all') ? ui.filterAccountId : undefined;
+        openRecordModal({ accountId: preAcc });
+      });
+
+      document.getElementById('btnSync').addEventListener('click', function () {
+        if (!syncState.enabled) return;
+        if (syncState.pendingSync) {
+          queuePushToCloud().then(function () {
+            if (!syncState.offline) showToast('已將離線紀錄同步至雲端');
+          });
+        } else {
+          pullFromCloud({ manual: true, forcePull: true });
+        }
+      });
+
+      document.getElementById('btnPrivacy').addEventListener('click', function () {
+        prefs.privacyMode = !prefs.privacyMode;
+        savePrefs();
+        applyTheme();
+        renderAll();
+      });
+
+      document.getElementById('btnTheme').addEventListener('click', function () {
+        var current = document.documentElement.getAttribute('data-theme');
+        prefs.theme = current === 'dark' ? 'light' : 'dark';
+        savePrefs();
+        applyTheme();
+      });
+
+      document.getElementById('btnSettings').addEventListener('click', openSettingsModal);
+
+      document.getElementById('btnClearDemo').addEventListener('click', function () {
+        if (isViewer()) return;
+        state = defaultState();
+        ui.filterAccountId = 'all';
+        saveState('已清除示範');
+        renderAll();
+        showToast('已清除示範資料');
+      });
+
+      window.addEventListener('online', function () {
+        if (!syncState.enabled) return;
+        if (syncState.pendingSync) queuePushToCloud();
+        else pullFromCloud();
+      });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && syncState.enabled) {
+          if (syncState.pendingSync) queuePushToCloud();
+          else pullFromCloud();
+        }
+      });
+
+      // ---------- Init ----------
+      applyTheme();
+      renderAll();
+
+      if (IS_HTTP) {
+        pullFromCloud();
+      }
+
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(function () {});
+      }
+
+      if ('serviceWorker' in navigator && IS_HTTP) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./sw.js').catch(function () {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

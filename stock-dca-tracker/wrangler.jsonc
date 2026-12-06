@@ -1,0 +1,9 @@
+{
+  "name": "stock-dca-tracker",
+  "compatibility_date": "2026-01-01",
+  "pages_build_output_dir": "."
+  // 如改用 wrangler CLI 部署，可喺 Cloudflare Dashboard 建立 KV 後加入：
+  // "kv_namespaces": [
+  //   { "binding": "DCA_KV", "id": "你的_KV_NAMESPACE_ID" }
+  // ]
+}
