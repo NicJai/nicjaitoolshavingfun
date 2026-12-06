@@ -89,7 +89,7 @@ function renderMessageHtml(title, badgeText, bodyText, showForm = true, errorMes
   const formHtml = showForm
     ? `${errHtml}
     <input type="password" name="password" placeholder="輸入密碼" autocomplete="current-password" required autofocus />
-    <button type="submit">解鎖進入</button>`
+    <button type="submit">進入</button>`
     : errHtml;
 
   return `<!DOCTYPE html>
@@ -139,7 +139,7 @@ function renderMessageHtml(title, badgeText, bodyText, showForm = true, errorMes
 <body>
   <form class="card" method="POST" action="/__auth/login">
     <span class="badge">${badgeText}</span>
-    <h1>月供股票記數本</h1>
+    <h1>nchoiaitrial</h1>
     <p>${bodyText}</p>
     ${formHtml}
   </form>
@@ -149,9 +149,9 @@ function renderMessageHtml(title, badgeText, bodyText, showForm = true, errorMes
 
 function renderLoginHtml(errorMessage = '') {
   return renderMessageHtml(
-    '月供股票記數本 — 密碼驗證',
-    '私人共享記數空間',
-    '請輸入密碼解鎖（成功後會記住裝置 30 日）',
+    'nchoiaitrial — Access',
+    'Private Workspace',
+    '請輸入密碼繼續（成功後會記住裝置 30 日）',
     true,
     errorMessage
   );
@@ -172,7 +172,7 @@ export async function onRequest(context) {
       }));
     }
     return withSecurityHeaders(new Response(
-      renderMessageHtml('月供股票記數本 — 系統未解鎖', '環境鎖定中', '此環境尚未設定密碼保護，已自動鎖定。', false),
+      renderMessageHtml('nchoiaitrial — Locked', 'Access Locked', '此環境尚未設定密碼保護，已自動鎖定。', false),
       {
         status: 503,
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
