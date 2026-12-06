@@ -1256,6 +1256,40 @@
       refreshAll();
     }
 
+    function getNotamCategory(notam) {
+      const raw = (notam.rawText || '').toUpperCase();
+      const title = (notam.title || '').toUpperCase();
+      const qMatch = raw.match(/\bQ\)\s*[A-Z]{4}\/([A-Z]{5})\//);
+      const qCode = qMatch ? qMatch[1] : '';
+      const text = `${title} ${raw}`;
+
+      if (/\b(FIREWORK|FIREWORKS|PYROTECHNIC)\b/.test(text)) {
+        return { label: 'Fireworks', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' };
+      }
+      if (/\b(LIGHTING|LASER|LIGHT\s*SHOW|SEARCHLIGHT|DRONE\s*LIGHT)\b/.test(text) || /^Q(WL|WE)/.test(qCode)) {
+        return { label: 'Lighting Show', cls: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30' };
+      }
+      if (/\b(FIRING|LIVE\s*FIRE|SMALL\s*ARMS|ARTILLERY|ORDNANCE|BOMBING|GUNNERY)\b/.test(text) || qCode === 'QWMLW') {
+        return { label: 'Firing / Danger', cls: 'bg-red-500/15 text-red-300 border-red-500/30' };
+      }
+      if (/\b(UAS|UNMANNED|DRONE|RPAS|BVLOS|MODEL\s*ACFT)\b/.test(text) || qCode === 'QWULW') {
+        return { label: 'UAS / Drone', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' };
+      }
+      if (/\b(PARACHUT|PARA\s*DROP|SKYDIVE|PARAGLID|HANG\s*GLID)\b/.test(text) || qCode === 'QWPLW') {
+        return { label: 'Parachuting', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' };
+      }
+      if (/\b(AEROBATIC|AIR\s*SHOW|FLYPAST|HELICOPTER|SLING\s*LOAD)\b/.test(text)) {
+        return { label: 'Air Ops', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' };
+      }
+      if (/\b(CRANE|OBST|TOWER|MAST|BALLOON|KITE)\b/.test(text) || qCode.startsWith('QOB')) {
+        return { label: 'Obstacle', cls: 'bg-orange-500/15 text-orange-300 border-orange-500/30' };
+      }
+      if (/\b(VHD\d+|VHR\d+|VHP\d+|SUA|SPECIAL\s*USE|RESTRICTED\s*AREA|DANGER\s*AREA|PROHIBITED|TEMPORARY\s*RESERVED)\b/.test(text) || /^Q[RDP]/.test(qCode)) {
+        return { label: 'SUA', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' };
+      }
+      return { label: 'General', cls: 'bg-slate-800 text-slate-300 border-slate-700' };
+    }
+
     function renderSidebarList() {
       const box = document.getElementById('listContainer');
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
@@ -1268,7 +1302,11 @@
       document.getElementById('notamRatio').textContent = ratioText;
       document.getElementById('mobileBadgeCount').textContent = ratioText;
 
-      const items = getVisibleNotams().filter(n => !q || `${n.notamNo} ${n.title} ${n.rawText}`.toLowerCase().includes(q));
+      const items = getVisibleNotams().filter(n => {
+        if (!q) return true;
+        const cat = getNotamCategory(n);
+        return `${cat.label} ${n.notamNo} ${n.title} ${n.rawText}`.toLowerCase().includes(q);
+      });
       if (!items.length) {
         const emptyMsg = scopeFilter === 'live'
           ? 'No Series-C NOTAMs live right now'
@@ -1281,6 +1319,7 @@
 
       box.innerHTML = items.map(n => {
         const st = getNotamStatus(n);
+        const cat = getNotamCategory(n);
         const isLive = st.code === 'live';
         const { hktTime, countdown } = getNotamHktSummary(n, st);
         const dotHtml = isLive
@@ -1290,14 +1329,16 @@
         return `
           <div onclick="focusNotam('${n.id}')" class="bg-slate-900/70 hover:bg-slate-900 border ${isLive ? 'border-emerald-500/40 hover:border-emerald-400/60' : 'border-slate-800/80 hover:border-blue-500/40'} rounded-lg p-2.5 cursor-pointer transition-colors">
             <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
                 ${dotHtml}
-                <span class="font-mono text-xs font-semibold ${isLive ? 'text-emerald-300' : 'text-blue-300'}">${esc(n.notamNo)}</span>
-                ${isLive ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[9px] font-semibold leading-none">LIVE</span>' : ''}
+                <span class="px-1.5 py-0.5 rounded border font-sans text-[10px] font-semibold leading-none truncate ${cat.cls}">${esc(cat.label)}</span>
+                ${isLive ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[9px] font-semibold leading-none shrink-0">LIVE</span>' : ''}
               </div>
-              <span class="font-mono text-[10.5px] text-sky-300 shrink-0">${esc(n.upperLimit)}</span>
+              <span class="font-mono text-[10.5px] font-medium text-sky-300 shrink-0">${esc(n.upperLimit)}</span>
             </div>
-            <div class="mt-1 text-xs text-slate-200 line-clamp-2 leading-snug">${esc(n.title)}</div>
+            <div class="mt-1.5 text-xs text-slate-200 line-clamp-2 leading-snug">
+              <span class="font-mono text-[11px] font-semibold ${isLive ? 'text-emerald-300' : 'text-blue-300'} mr-1">${esc(n.notamNo)}</span>${esc(n.title)}
+            </div>
             ${(hktTime || countdown) ? `
               <div class="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px]">
                 <span class="${isLive ? 'text-emerald-300/90' : 'text-sky-300/80'} truncate">${esc(hktTime)}</span>
