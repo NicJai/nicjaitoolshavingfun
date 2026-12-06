@@ -715,7 +715,9 @@ window.ArrestModeConfig = {
     setText(refs.ratioTxt, ratioLabel(I.ratio));
     setText(refs.cprTime, fmtDur(I.cprMs));
     var nextSn = I.shockCount + 1;
-    setText(refs.shockNext, '(next #' + nextSn + ')');
+    var nextJ = shockJoulesFor(nextSn);
+    setText(refs.shockNext, '(next #' + nextSn + ' · ' + nextJ + ')');
+    if (refs.shockAdvNext) setText(refs.shockAdvNext, nextJ);
     if (refs.adrNext) {
       var adrBtn = refs.adrNext.closest('button');
       var adrCard = refs.adrNext.closest('.am-card');
@@ -1142,18 +1144,11 @@ window.ArrestModeConfig = {
     '    <div class="am-card" data-group="start" data-ref="startCard"><button type="button" class="am-btn am-c-start" data-act="start" data-ref="startBtn">Start CPR</button></div>',
     '    <div class="am-card" data-group="pads" data-ref="padsCard"><button type="button" class="am-btn am-c-pads" data-act="pads" data-ref="padsBtn">AED / Pads</button></div>',
     '    <div class="am-card am-wide" data-group="analysis">',
-    '      <div class="am-two"><button type="button" class="am-btn am-c-shockadv" data-act="analysis" data-val="shock">Shock Advised</button>',
+    '      <div class="am-two"><button type="button" class="am-btn am-c-shockadv" data-act="analysis" data-val="shock">Shock Advised<small data-ref="shockAdvNext">200J</small></button>',
     '      <button type="button" class="am-btn am-c-noshock" data-act="analysis" data-val="noshock">No Shock Advised</button></div>',
     '    </div>',
-    '    <div class="am-card" data-group="shock"><button type="button" class="am-btn am-c-shock" data-act="shock">Shock Delivered<small data-ref="shockNext">(next #1)</small></button></div>',
-    '    <div class="am-card" data-group="adrenaline"><button type="button" class="am-btn am-c-adrenaline" data-act="adrenaline">Adrenaline<small data-ref="adrNext">(next #1)</small></button></div>',
-    '    <div class="am-card am-wide" data-group="result">',
-    '      <div class="am-three">',
-    '        <button type="button" class="am-btn am-c-rosc" data-act="rosc">ROSC</button>',
-    '        <button type="button" class="am-btn am-c-rearrest" data-act="rearrest">Re-arrest</button>',
-    '        <button type="button" class="am-btn am-c-stop" data-act="stop">CPR Stopped</button>',
-    '      </div>',
-    '    </div>',
+    '    <div class="am-card" data-group="shock"><button type="button" class="am-btn am-c-shock" data-act="shock">Shock Delivered<small data-ref="shockNext">(next #1 · 200J)</small></button></div>',
+    '    <div class="am-card" data-group="adrenaline"><button type="button" class="am-btn am-c-adrenaline" data-act="adrenaline">Adrenaline 1mg<small data-ref="adrNext">(next #1)</small></button></div>',
     '  </div>',
 
     '  <div class="am-support-strip">',
@@ -1177,6 +1172,13 @@ window.ArrestModeConfig = {
     '        <button type="button" class="am-btn am-sup-btn am-c-airway" data-airway-ctrl="i-gel" aria-pressed="false">i-gel</button>',
     '        <button type="button" class="am-btn am-sup-btn am-c-airway" data-airway-ctrl="ET-Tube" aria-pressed="false">ET-Tube</button>',
     '      </div>',
+    '    </div>',
+    '  </div>',
+    '  <div class="am-card am-result-bar" data-group="result">',
+    '    <div class="am-three">',
+    '      <button type="button" class="am-btn am-c-rosc" data-act="rosc">ROSC</button>',
+    '      <button type="button" class="am-btn am-c-rearrest" data-act="rearrest">Re-arrest</button>',
+    '      <button type="button" class="am-btn am-c-stop" data-act="stop">CPR Stopped</button>',
     '    </div>',
     '  </div>',
     '</div>',

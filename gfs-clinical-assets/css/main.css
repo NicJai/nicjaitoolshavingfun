@@ -1652,7 +1652,7 @@
            ========================================================================== */
         .action-bar-grid {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 8px;
             max-width: 960px;
             margin: 0 auto;
@@ -4069,6 +4069,26 @@
             border-color: #a5b4fc;
         }
         .preview-toggle-btn:active {
+            transform: scale(0.96);
+        }
+
+        .header-clear-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            min-height: 44px;
+            padding: 0 12px;
+            border-radius: 9px;
+            border: 1px solid #be123c;
+            background: linear-gradient(180deg, #e11d48 0%, #be123c 100%);
+            color: #ffffff;
+            font-size: 0.78rem;
+            font-weight: 800;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: transform 0.1s ease;
+        }
+        .header-clear-btn:active {
             transform: scale(0.96);
         }
 

@@ -295,3 +295,28 @@
   filter: saturate(0.55);
   cursor: default;
 }
+.arrest-mode-root .am-cockpit-grid [data-group="analysis"] .am-btn,
+.arrest-mode-root .am-cockpit-grid [data-group="shock"] .am-btn,
+.arrest-mode-root .am-cockpit-grid [data-group="adrenaline"] .am-btn {
+  min-height: 68px;
+  padding: 10px 10px;
+  font-size: 1.12rem;
+}
+.arrest-mode-root .am-cockpit-grid [data-group="analysis"] .am-btn small,
+.arrest-mode-root .am-cockpit-grid [data-group="shock"] .am-btn small,
+.arrest-mode-root .am-cockpit-grid [data-group="adrenaline"] .am-btn small {
+  font-size: 0.8rem;
+  font-weight: 700;
+  opacity: 0.95;
+}
+.arrest-mode-root .am-result-bar {
+  padding: 5px;
+  border-radius: 11px;
+  margin-bottom: 7px;
+}
+.arrest-mode-root .am-result-bar .am-btn {
+  min-height: 46px;
+  padding: 7px 8px;
+  font-size: 0.94rem;
+  border-radius: 9px;
+}
