@@ -139,7 +139,7 @@ function renderMessageHtml(title, badgeText, bodyText, showForm = true, errorMes
 <body>
   <form class="card" method="POST" action="/__auth/login">
     <span class="badge">${badgeText}</span>
-    <h1>nchoiaitrial</h1>
+    <h1>Private Access</h1>
     <p>${bodyText}</p>
     ${formHtml}
   </form>
@@ -149,7 +149,7 @@ function renderMessageHtml(title, badgeText, bodyText, showForm = true, errorMes
 
 function renderLoginHtml(errorMessage = '') {
   return renderMessageHtml(
-    'nchoiaitrial — Access',
+    'Private Access',
     'Private Workspace',
     '請輸入密碼繼續（成功後會記住裝置 30 日）',
     true,
@@ -172,7 +172,7 @@ export async function onRequest(context) {
       }));
     }
     return withSecurityHeaders(new Response(
-      renderMessageHtml('nchoiaitrial — Locked', 'Access Locked', '此環境尚未設定密碼保護，已自動鎖定。', false),
+      renderMessageHtml('Private Access — Locked', 'Access Locked', '此環境尚未設定密碼保護，已自動鎖定。', false),
       {
         status: 503,
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
