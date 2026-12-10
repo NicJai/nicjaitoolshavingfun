@@ -579,6 +579,7 @@
       DEC: 11, DECEMBER: 11
     };
     const WEEKDAYS = { SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6 };
+    const MONTH_BY_IDX = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
     const MONTH_REGEX_SRC = 'JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|SEPT|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC';
 
     function getEffectiveNow() {
@@ -608,8 +609,8 @@
       const d = hkt.getUTCDate();
       const hh = String(hkt.getUTCHours()).padStart(2, '0');
       const mm = String(hkt.getUTCMinutes()).padStart(2, '0');
-      const startUtc = new Date(Date.UTC(y, m, d, 0, 0, 0) - 8 * 3600000);
-      const endUtc = new Date(Date.UTC(y, m, d, 23, 59, 59, 999) - 8 * 3600000);
+      const startUtc = new Date(Date.UTC(y, m, d, 0, 0, 0, 0) - 8 * 3600000);
+      const endUtc = new Date(Date.UTC(y, m, d + 1, 0, 0, 0, 0) - 8 * 3600000);
       const dateStr = `${String(d).padStart(2, '0')}/${String(m + 1).padStart(2, '0')}/${y}`;
       return { y, m, d, hhmm: `${hh}:${mm}`, dateStr, startUtc, endUtc };
     }
@@ -667,15 +668,65 @@
     }
 
     function pushClippedDayIntervals(out, year, month, day, windows, fromD, toD) {
-      const list = windows.length ? windows : [{ sH: 0, sM: 0, eH: 23, eM: 59 }];
+      const list = windows.length ? windows : [{ sH: 0, sM: 0, eH: 24, eM: 0 }];
       for (const w of list) {
         let wStart = new Date(Date.UTC(year, month, day, w.sH, w.sM, 0, 0));
-        let wEnd = new Date(Date.UTC(year, month, day, w.eH, w.eM, 59, 999));
-        if (wEnd < wStart) wEnd = new Date(wEnd.getTime() + 86400000);
+        let wEnd = (w.eH === 23 && w.eM === 59)
+          ? new Date(Date.UTC(year, month, day + 1, 0, 0, 0, 0))
+          : new Date(Date.UTC(year, month, day, w.eH, w.eM, 0, 0));
+        if (wEnd <= wStart) wEnd = new Date(wEnd.getTime() + 86400000);
         if (fromD && wStart < fromD) wStart = new Date(fromD.getTime());
         if (toD && wEnd > toD) wEnd = new Date(toD.getTime());
-        if (wStart <= wEnd) out.push({ start: wStart, end: wEnd });
+        if (wStart < wEnd) out.push({ start: wStart, end: wEnd });
       }
+    }
+
+    function parseWeekdaySet(str) {
+      const dows = new Set();
+      for (const rm of (str || '').matchAll(/\b(MON|TUE|WED|THU|FRI|SAT|SUN)\s*-\s*(MON|TUE|WED|THU|FRI|SAT|SUN)\b/g)) {
+        let cur = WEEKDAYS[rm[1]], end = WEEKDAYS[rm[2]];
+        for (let i = 0; i < 7; i++) {
+          dows.add(cur);
+          if (cur === end) break;
+          cur = (cur + 1) % 7;
+        }
+      }
+      for (const dm of (str || '').matchAll(/\b(MON|TUE|WED|THU|FRI|SAT|SUN)\b/g)) {
+        dows.add(WEEKDAYS[dm[1]]);
+      }
+      return dows;
+    }
+
+    function normalizeMonthScheduleText(raw) {
+      // 1) Normalize day-before-month only when preceded by start/comma/semicolon/dash/time-window
+      //    and month is not already followed by day tokens (e.g. prevents "NOV 02-07 30 DEC 01-05" from stealing 30).
+      let s = raw.replace(
+        new RegExp(`(^|[,;\\-]|\\b\\d{4}\\s*-\\s*\\d{4})(\\s*)((?:\\d{1,2}(?:\\s*-\\s*\\d{1,2})?(?:\\s*,\\s*|\\s+))+)(${MONTH_REGEX_SRC})(?!(?:\\s+\\d{1,2}(?:\\s|$|,|;|-)))\\b`, 'g'),
+        '$1$2$4 $3'
+      );
+      // 2) Expand cross-month ranges (e.g. "NOV 25 - DEC 05", "OCT 25 - DEC 05", "DEC 28 - JAN 03")
+      s = s.replace(
+        new RegExp(`\\b(${MONTH_REGEX_SRC})\\s+(\\d{1,2})\\s*-\\s*(${MONTH_REGEX_SRC})\\s+(\\d{1,2})\\b`, 'g'),
+        (_, m1, d1, m2, d2) => {
+          const sMon = MONTHS[m1];
+          const eMon = MONTHS[m2];
+          if (sMon === eMon) return `${MONTH_BY_IDX[sMon]} ${d1}-${d2}`;
+          const parts = [];
+          let cur = sMon;
+          for (let i = 0; i < 12; i++) {
+            if (cur === sMon) parts.push(`${MONTH_BY_IDX[cur]} ${d1}-31`);
+            else if (cur === eMon) {
+              parts.push(`${MONTH_BY_IDX[cur]} 1-${d2}`);
+              break;
+            } else {
+              parts.push(`${MONTH_BY_IDX[cur]} 1-31`);
+            }
+            cur = (cur + 1) % 12;
+          }
+          return parts.join(' ');
+        }
+      );
+      return s;
     }
 
     function getNotamScheduleIntervals(notam, rangeStart, rangeEnd) {
@@ -683,103 +734,138 @@
       const toD = notam.validToUtc ? new Date(notam.validToUtc) : null;
       const validFrom = (fromD && !isNaN(fromD.getTime())) ? fromD : null;
       const validTo = (toD && !isNaN(toD.getTime())) ? toD : null;
-      if (validFrom && validFrom > rangeEnd) return [];
-      if (validTo && validTo < rangeStart) return [];
+      if (validFrom && validFrom >= rangeEnd) return [];
+      if (validTo && validTo <= rangeStart) return [];
 
       const rawD = (notam.dField || '').toUpperCase().replace(/\bUTC\b/g, '').trim();
-      const rawSched = (notam.schedule || '').toUpperCase().replace(/\bUTC\b/g, '').trim();
-      const src = rawD || rawSched;
       const candidates = getUtcCandidateDays(rangeStart, rangeEnd);
       const intervals = [];
+      const overlaps = (iv) => iv.start < rangeEnd && iv.end > rangeStart;
 
-      // Continuous / Daily / H24
-      if (!src || !rawD || /\bDLY\b|\bDAILY\b|\bH24\b/.test(rawD)) {
-        const wins = Array.isArray(notam.dailyWindowsUtc) && notam.dailyWindowsUtc.length
-          ? notam.dailyWindowsUtc.map(w => {
-              const [sH, sM] = w.start.split(':').map(Number);
-              const [eH, eM] = w.end.split(':').map(Number);
-              return { sH, sM, eH, eM };
-            })
-          : [];
-        if (wins.length > 0) {
-          for (const c of candidates) {
-            pushClippedDayIntervals(intervals, c.y, c.m, c.d, wins, validFrom, validTo);
-          }
-        } else if (validFrom || validTo) {
+      // No D) field -> continuous [validFrom, validTo)
+      if (!rawD) {
+        if (validFrom || validTo) {
           const s = validFrom || rangeStart;
           const e = validTo || rangeEnd;
-          if (s <= e) intervals.push({ start: s, end: e });
+          if (s < e && s < rangeEnd && e > rangeStart) intervals.push({ start: s, end: e });
         }
-        return intervals.filter(iv => iv.start <= rangeEnd && iv.end >= rangeStart);
+        return intervals;
       }
 
-      // Normalize "25 NOV" or "24-26 NOV" to "NOV 25" / "NOV 24-26"
-      const normalized = src.replace(
-        new RegExp(`\\b(\\d{1,2}(?:\\s*-\\s*\\d{1,2})?)\\s+(${MONTH_REGEX_SRC})\\b`, 'g'),
-        '$2 $1'
-      );
+      // Separate optional EXC exclusion clause (e.g. "MON-FRI 0100-0900 EXC WED", "DEC 01-20 0100-0900 EXC 10 15")
+      const excParts = rawD.split(/\bEXC\b/);
+      const includeRaw = excParts[0].trim();
+      const excludeRaw = excParts.slice(1).join(' ').trim();
+      const excludedDows = excludeRaw ? parseWeekdaySet(excludeRaw) : new Set();
+      const excludedDays = excludeRaw ? expandDayTokens(excludeRaw) : new Set();
+      const isExcluded = (c) => excludedDows.has(c.dow) || excludedDays.has(c.d);
 
-      // 1) Explicit month + day/range schedule (e.g. "NOVEMBER 02-03 05-10 ... 0000-1300")
+      const normalized = normalizeMonthScheduleText(includeRaw);
+      const globalWins = extractUtcTimeWindows(normalized);
+
+      // 1) Explicit month + day/range schedule (e.g. "NOVEMBER 02-03 05-10 ... 0000-1300", "DEC 10 0100-0500, 11 0300-0800")
       const monthRegex = new RegExp(`\\b(${MONTH_REGEX_SRC})\\b([\\s\\S]*?)(?=\\b(?:${MONTH_REGEX_SRC})\\b|$)`, 'g');
       const monthChunks = [...normalized.matchAll(monthRegex)];
       if (monthChunks.length > 0) {
-        const globalWins = extractUtcTimeWindows(normalized);
         for (const chunk of monthChunks) {
           const monIdx = MONTHS[chunk[1]];
           const body = chunk[2];
-          const days = expandDayTokens(body);
-          const wins = extractUtcTimeWindows(body);
-          const effectiveWins = wins.length ? wins : globalWins;
+          const chunkWins = extractUtcTimeWindows(body);
+          const fallbackWins = chunkWins.length ? chunkWins : globalWins;
 
+          const subClauses = body.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+          const hasPerClauseWins = subClauses.length > 1 && subClauses.filter(s => extractUtcTimeWindows(s).length > 0).length > 1;
+          const parts = hasPerClauseWins ? subClauses : [body];
+
+          for (const part of parts) {
+            const days = expandDayTokens(part);
+            const wins = extractUtcTimeWindows(part);
+            const effectiveWins = wins.length ? wins : fallbackWins;
+            for (const c of candidates) {
+              if (c.m !== monIdx || isExcluded(c)) continue;
+              if (days.size === 0 || days.has(c.d)) {
+                pushClippedDayIntervals(intervals, c.y, c.m, c.d, effectiveWins, validFrom, validTo);
+              }
+            }
+          }
+        }
+        return intervals.filter(overlaps);
+      }
+
+      // 2) Weekday schedule (e.g. "MON-FRI 0100-0900", "MON-FRI 0100-0900, SAT 0200-0600")
+      if (/\b(MON|TUE|WED|THU|FRI|SAT|SUN)\b/.test(normalized)) {
+        const subClauses = normalized.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+        const hasPerClauseWins = subClauses.length > 1 && subClauses.filter(s => extractUtcTimeWindows(s).length > 0).length > 1;
+        const parts = hasPerClauseWins ? subClauses : [normalized];
+
+        for (const part of parts) {
+          const allowedDows = parseWeekdaySet(part);
+          if (allowedDows.size === 0) continue;
+          const wins = extractUtcTimeWindows(part);
+          const effectiveWins = wins.length ? wins : globalWins;
           for (const c of candidates) {
-            if (c.m !== monIdx) continue;
-            if (days.size === 0 || days.has(c.d)) {
+            if (allowedDows.has(c.dow) && !isExcluded(c)) {
               pushClippedDayIntervals(intervals, c.y, c.m, c.d, effectiveWins, validFrom, validTo);
             }
           }
         }
-        return intervals.filter(iv => iv.start <= rangeEnd && iv.end >= rangeStart);
+        return intervals.filter(overlaps);
       }
 
-      // 2) Weekday schedule (e.g. "MON-FRI 0100-0900", "MON WED FRI 0200-0800")
-      if (/\b(MON|TUE|WED|THU|FRI|SAT|SUN)\b/.test(normalized)) {
-        const allowedDows = new Set();
-        for (const rm of normalized.matchAll(/\b(MON|TUE|WED|THU|FRI|SAT|SUN)\s*-\s*(MON|TUE|WED|THU|FRI|SAT|SUN)\b/g)) {
-          let cur = WEEKDAYS[rm[1]], end = WEEKDAYS[rm[2]];
-          for (let i = 0; i < 7; i++) {
-            allowedDows.add(cur);
-            if (cur === end) break;
-            cur = (cur + 1) % 7;
+      // 3) Bare day numbers without month names (e.g. "04 05 24 25 2315-0600", "10 0100-0500, 11 0200-0800")
+      const bareDaysAll = expandDayTokens(normalized);
+      if (bareDaysAll.size > 0) {
+        const subClauses = normalized.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+        const hasPerClauseWins = subClauses.length > 1 && subClauses.filter(s => extractUtcTimeWindows(s).length > 0).length > 1;
+        const parts = hasPerClauseWins ? subClauses : [normalized];
+
+        for (const part of parts) {
+          const days = expandDayTokens(part);
+          if (days.size === 0) continue;
+          const wins = extractUtcTimeWindows(part);
+          const effectiveWins = wins.length ? wins : globalWins;
+          for (const c of candidates) {
+            if (days.has(c.d) && !isExcluded(c)) {
+              pushClippedDayIntervals(intervals, c.y, c.m, c.d, effectiveWins, validFrom, validTo);
+            }
           }
         }
-        for (const dm of normalized.matchAll(/\b(MON|TUE|WED|THU|FRI|SAT|SUN)\b/g)) {
-          allowedDows.add(WEEKDAYS[dm[1]]);
-        }
-        const wins = extractUtcTimeWindows(normalized);
+        return intervals.filter(overlaps);
+      }
+
+      // 4) Daily / H24 / Time-windows-only
+      const wins = globalWins.length
+        ? globalWins
+        : (Array.isArray(notam.dailyWindowsUtc) && notam.dailyWindowsUtc.length
+            ? notam.dailyWindowsUtc.map(w => {
+                const [sH, sM] = w.start.split(':').map(Number);
+                const [eH, eM] = w.end.split(':').map(Number);
+                return { sH, sM, eH, eM };
+              })
+            : []);
+
+      if (wins.length > 0) {
         for (const c of candidates) {
-          if (allowedDows.has(c.dow)) {
+          if (!isExcluded(c)) {
             pushClippedDayIntervals(intervals, c.y, c.m, c.d, wins, validFrom, validTo);
           }
         }
-        return intervals.filter(iv => iv.start <= rangeEnd && iv.end >= rangeStart);
+        return intervals.filter(overlaps);
       }
 
-      // 3) Day numbers without month names (e.g. "04 05 24 25 2315-0600" or "24-28 0100-0900")
-      const bareDays = expandDayTokens(normalized);
-      if (bareDays.size > 0) {
-        const wins = extractUtcTimeWindows(normalized);
+      if (excludedDows.size > 0 || excludedDays.size > 0) {
         for (const c of candidates) {
-          if (bareDays.has(c.d)) {
-            pushClippedDayIntervals(intervals, c.y, c.m, c.d, wins, validFrom, validTo);
+          if (!isExcluded(c)) {
+            pushClippedDayIntervals(intervals, c.y, c.m, c.d, [], validFrom, validTo);
           }
         }
-        return intervals.filter(iv => iv.start <= rangeEnd && iv.end >= rangeStart);
+        return intervals.filter(overlaps);
       }
 
       if (validFrom || validTo) {
         const s = validFrom || rangeStart;
         const e = validTo || rangeEnd;
-        if (s <= e && s <= rangeEnd && e >= rangeStart) intervals.push({ start: s, end: e });
+        if (s < e && s < rangeEnd && e > rangeStart) intervals.push({ start: s, end: e });
       }
       return intervals;
     }
@@ -788,11 +874,15 @@
       const sMin = toMinutes(w.start);
       const eMin = toMinutes(w.end);
       if (sMin === null || eMin === null) return '';
-      const fmt = (mins) => {
+      const fmtStart = (mins) => {
         const m = ((mins % 1440) + 1440) % 1440;
         return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
       };
-      return `${fmt(sMin + 480)}–${fmt(eMin + 480)}`;
+      const sHkt = (sMin + 480) % 1440;
+      const eHktRaw = (eMin + 480) % 1440;
+      const endStr = eHktRaw === 0 ? '24:00' : fmtStart(eHktRaw);
+      const wrapsNextDay = eHktRaw !== 0 && eHktRaw <= sHkt;
+      return `${fmtStart(sHkt)}–${endStr}${wrapsNextDay ? '+1' : ''}`;
     }
 
     function formatHktDateTime(d) {
@@ -802,6 +892,24 @@
       const hh = String(hkt.getUTCHours()).padStart(2, '0');
       const mi = String(hkt.getUTCMinutes()).padStart(2, '0');
       return `${dd}/${mm} ${hh}:${mi}`;
+    }
+
+    function formatIntervalToHktTime(iv) {
+      const sHkt = new Date(iv.start.getTime() + 8 * 3600000);
+      const eHkt = new Date(iv.end.getTime() + 8 * 3600000);
+      const pad = (n) => String(n).padStart(2, '0');
+      const sStr = `${pad(sHkt.getUTCHours())}:${pad(sHkt.getUTCMinutes())}`;
+      const isMidnightEnd = eHkt.getUTCHours() === 0 && eHkt.getUTCMinutes() === 0 && iv.end > iv.start;
+      const eStr = isMidnightEnd ? '24:00' : `${pad(eHkt.getUTCHours())}:${pad(eHkt.getUTCMinutes())}`;
+      const durMs = iv.end - iv.start;
+      if (durMs >= 86400000) {
+        return `${formatHktDateTime(iv.start)} – ${iv.end.getUTCFullYear() >= 2090 ? 'PERM' : formatHktDateTime(iv.end)}`;
+      }
+      const sameDay = sHkt.getUTCFullYear() === eHkt.getUTCFullYear()
+        && sHkt.getUTCMonth() === eHkt.getUTCMonth()
+        && sHkt.getUTCDate() === eHkt.getUTCDate();
+      const wrapsNextDay = !sameDay && !isMidnightEnd;
+      return `${sStr}–${eStr}${wrapsNextDay ? '+1' : ''}`;
     }
 
     function formatDurationShort(ms) {
@@ -814,10 +922,14 @@
       return `${mins}m`;
     }
 
-    function getNotamHktSummary(notam, status) {
+    function getNotamHktSummary(notam, status, focusIntervals = null) {
       let hktTime = '';
-      if (Array.isArray(notam.dailyWindowsUtc) && notam.dailyWindowsUtc.length) {
-        hktTime = `${notam.dailyWindowsUtc.map(formatUtcWindowToHkt).filter(Boolean).join(', ')} HKT`;
+      if (Array.isArray(focusIntervals) && focusIntervals.length) {
+        const labels = [...new Set(focusIntervals.map(formatIntervalToHktTime).filter(Boolean))];
+        if (labels.length) hktTime = `${labels.join(', ')} HKT`;
+      } else if (Array.isArray(notam.dailyWindowsUtc) && notam.dailyWindowsUtc.length) {
+        const labels = [...new Set(notam.dailyWindowsUtc.map(formatUtcWindowToHkt).filter(Boolean))];
+        if (labels.length) hktTime = `${labels.join(', ')} HKT`;
       } else {
         const fromD = notam.validFromUtc ? new Date(notam.validFromUtc) : null;
         const toD = notam.validToUtc ? new Date(notam.validToUtc) : null;
@@ -856,8 +968,8 @@
     function getNotamStatus(notam) {
       const now = getEffectiveNow();
       const toD = notam.validToUtc ? new Date(notam.validToUtc) : null;
-      if (toD && !isNaN(toD.getTime()) && now > toD) {
-        return { code: 'expired', activeToday: false, color: '#64748b', dot: 'bg-slate-500', label: 'EXPIRED', activeInterval: null, nextInterval: null };
+      if (toD && !isNaN(toD.getTime()) && toD.getUTCFullYear() < 2090 && now >= toD) {
+        return { code: 'expired', activeToday: false, color: '#64748b', dot: 'bg-slate-500', label: 'ENDED', activeInterval: null, nextInterval: null };
       }
 
       const hkt = getNowHKT();
@@ -866,8 +978,8 @@
       const intervals = getNotamScheduleIntervals(notam, lookbackStart, lookaheadEnd)
         .sort((a, b) => a.start - b.start);
 
-      const activeToday = intervals.some(iv => iv.start <= hkt.endUtc && iv.end >= hkt.startUtc);
-      const activeInterval = intervals.find(iv => iv.start <= now && now <= iv.end) || null;
+      const activeToday = intervals.some(iv => iv.start < hkt.endUtc && iv.end > hkt.startUtc);
+      const activeInterval = intervals.find(iv => iv.start <= now && now < iv.end) || null;
       const nextInterval = intervals.find(iv => iv.start > now) || null;
 
       if (activeInterval) {
@@ -918,7 +1030,7 @@
       const notamNo = idM[1].toUpperCase();
 
       // Match Q-line allowing internal spaces (e.g. "Q) VHHK/QWULW/IV/BO /W /000/006/2226N11416E002")
-      const qM = text.match(/\bQ\)\s*([A-Z]{4})\/([A-Z]{5})\/[^\/]*\/[^\/]*\/[^\/]*\/\d{3}\/\d{3}\/(\d{4}[NS]\d{5}[EW]\d{3})/);
+      const qM = text.match(/\bQ\)\s*([A-Z]{4})\/([A-Z]{5})\/[^\/]*\/[^\/]*\/[^\/]*\/(\d{3})\/(\d{3})\/(\d{4}[NS]\d{5}[EW]\d{3})/);
       const bM = text.match(/\bB\)\s*(\d{10})\b/);
       const cM = text.match(/\bC\)\s*(\d{10}(?:EST)?|PERM)\b/i);
       const dM = text.match(/\bD\)\s*(.+?)(?=\s+E\))/);
@@ -971,8 +1083,8 @@
 
       // Fallback to Q-line center & NM radius when E) has no explicit coordinates
       if (qM) {
-        const qCenter = parseIcaoCoord(qM[3].slice(0, 11));
-        const qNm = parseInt(qM[3].slice(11, 14), 10);
+        const qCenter = parseIcaoCoord(qM[5].slice(0, 11));
+        const qNm = parseInt(qM[5].slice(11, 14), 10);
         if (lat === null && qCenter) {
           lat = qCenter[0];
           lng = qCenter[1];
@@ -991,11 +1103,31 @@
       if (radius === null) radius = 500;
 
       const dailyWindowsUtc = [];
+      const seenWin = new Set();
       if (dM) {
-        for (const wm of dM[1].matchAll(/\b(\d{2})(\d{2})-(\d{2})(\d{2})\b/g)) {
-          dailyWindowsUtc.push({ start: `${wm[1]}:${wm[2]}`, end: `${wm[3]}:${wm[4]}` });
+        for (const wm of dM[1].matchAll(/\b(\d{2})(\d{2})\s*-\s*(\d{2})(\d{2})\b/g)) {
+          const key = `${wm[1]}:${wm[2]}-${wm[3]}:${wm[4]}`;
+          if (!seenWin.has(key)) {
+            seenWin.add(key);
+            dailyWindowsUtc.push({ start: `${wm[1]}:${wm[2]}`, end: `${wm[3]}:${wm[4]}` });
+          }
         }
       }
+
+      // Upper limit: prefer G), then explicit alt in E), then Q-line upper FL (<999), else UNL
+      let upperLimit = gM ? gM[1].toUpperCase() : null;
+      if (!upperLimit) {
+        const eAltM = eText.match(/\b(?:UP\s*TO|MAX\s*(?:ALT|HGT)|SFC\s*TO)\s+(\d+(?:,\d+)?\s*(?:FT|M)\s*(?:AGL|AMSL)?)/i);
+        if (eAltM) {
+          upperLimit = eAltM[1].replace(/,/g, '').replace(/\s+/g, ' ').toUpperCase();
+        } else if (qM) {
+          const qUpper = parseInt(qM[4], 10);
+          if (Number.isFinite(qUpper) && qUpper > 0 && qUpper < 999) {
+            upperLimit = `${qUpper * 100}FT`;
+          }
+        }
+      }
+      if (!upperLimit) upperLimit = 'UNL';
 
       // Clean concise title
       const shortTitle = eText
@@ -1016,7 +1148,7 @@
         lng,
         radius,
         coordinates,
-        upperLimit: gM ? gM[1].toUpperCase() : 'UNL',
+        upperLimit,
         validFromUtc: bM ? parseIcaoStamp(bM[1]) : new Date().toISOString(),
         validToUtc: (cStamp && cStamp !== 'PERM') ? parseIcaoStamp(cStamp) : '2099-12-31T23:59:00Z',
         dailyWindowsUtc,
@@ -1026,7 +1158,7 @@
       };
     }
 
-    function extractSeriesCFromPayload(payload) {
+    function extractSeriesCFromPayload(payload, removedOut = null) {
       if (!payload) return [];
       const plain = String(payload)
         .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -1038,16 +1170,33 @@
       // Split strictly on ICAO NOTAM start headers so parenthetical remarks inside E) are never truncated
       const blocks = plain.split(/(?=(?:\(\s*|^|\n)\s*[AC]\d{4}\/\d{2}\s+NOTAM[NRC]\b)/i);
       const parsedMap = new Map();
+      const removedIds = new Set();
 
       for (const blk of blocks) {
         const trimmed = blk.trim();
-        if (!/^\(?\s*C\d{4}\/\d{2}\s+NOTAM[NRC]\b/i.test(trimmed)) continue;
+        const hdrM = trimmed.match(/^\(?\s*(C\d{4}\/\d{2})\s+(NOTAM[NRC])(?:\s+(C\d{4}\/\d{2}))?\b/i);
+        if (!hdrM) continue;
+        const type = hdrM[2].toUpperCase();
+        const refNo = hdrM[3] ? hdrM[3].toUpperCase() : null;
+
+        if (type === 'NOTAMC') {
+          if (refNo) removedIds.add(refNo);
+          continue;
+        }
+        if (type === 'NOTAMR' && refNo) {
+          removedIds.add(refNo);
+        }
+
         // Trim any trailing header belonging to the next NOTAM (e.g. "C0494/26 200122 VHHHYNYX")
         const cleanBlk = trimmed.replace(/\s+[AC]\d{4}\/\d{2}\s+\d{6}\s+[A-Z]{8}[\s\S]*$/i, '').trim();
         const parsed = parseSeriesCBlock(cleanBlk);
         if (parsed) parsedMap.set(parsed.notamNo, parsed);
       }
 
+      for (const id of removedIds) {
+        parsedMap.delete(id);
+        if (removedOut) removedOut.add(id);
+      }
       return Array.from(parsedMap.values());
     }
 
@@ -1089,7 +1238,7 @@
         }
       }
 
-      const hkt = getNowHKT();
+      const hkt = getNowHKT(new Date());
       if (bestList.length > 0) {
         seriesCNotams = bestList.sort((a, b) => b.notamNo.localeCompare(a.notamNo));
         saveNotams();
@@ -1115,17 +1264,22 @@
     function handleManualNotamImport() {
       const raw = document.getElementById('manualNotamInput').value.trim();
       if (!raw) return showToast('Paste Series-C NOTAM text first.', 'amber');
-      const found = extractSeriesCFromPayload(raw);
-      if (!found.length) return showToast('No Series-C NOTAMs (C####/##) detected.', 'red');
+      const removedIds = new Set();
+      const found = extractSeriesCFromPayload(raw, removedIds);
+      if (!found.length && !removedIds.size) return showToast('No Series-C NOTAMs (C####/##) detected.', 'red');
 
       const byNo = new Map(seriesCNotams.map(n => [n.notamNo, n]));
+      removedIds.forEach(id => byNo.delete(id));
       found.forEach(n => byNo.set(n.notamNo, n));
       seriesCNotams = Array.from(byNo.values()).sort((a, b) => b.notamNo.localeCompare(a.notamNo));
       saveNotams();
       document.getElementById('manualNotamInput').value = '';
       toggleManualNotamPaste(false);
       refreshAll();
-      showToast(`Imported ${found.length} Series-C NOTAM(s)`, 'emerald');
+      const msg = removedIds.size
+        ? `Imported ${found.length}, cancelled/replaced ${removedIds.size} NOTAM(s)`
+        : `Imported ${found.length} Series-C NOTAM(s)`;
+      showToast(msg, 'emerald');
     }
 
     /**
@@ -1238,6 +1392,23 @@
       return [...list].sort((a, b) => rank[getNotamStatus(a).code] - rank[getNotamStatus(b).code]);
     }
 
+    function getFocusIntervalsForScope(notam) {
+      if (scopeFilter === 'tmr') {
+        const tmrHkt = getNowHKT(new Date(getEffectiveNow().getTime() + 86400000));
+        return getNotamScheduleIntervals(notam, tmrHkt.startUtc, tmrHkt.endUtc);
+      }
+      if (scopeFilter === 'today' || scopeFilter === 'live') {
+        const hkt = getNowHKT();
+        return getNotamScheduleIntervals(notam, hkt.startUtc, hkt.endUtc);
+      }
+      if (scopeFilter === 'compare') {
+        const hkt = getNowHKT();
+        const tmrHkt = getNowHKT(new Date(getEffectiveNow().getTime() + 86400000));
+        return getNotamScheduleIntervals(notam, hkt.startUtc, tmrHkt.endUtc);
+      }
+      return null;
+    }
+
     function renderNotamsOnMap() {
       notamLayer.clearLayers();
       Object.keys(notamLayersById).forEach(k => delete notamLayersById[k]);
@@ -1250,7 +1421,7 @@
         const isLive = st.code === 'live';
         const strokeColor = diff ? diff.color : st.color;
         const pinDotCls = diff ? diff.dot : st.dot;
-        const { hktTime, countdown } = getNotamHktSummary(n, st);
+        const { hktTime, countdown } = getNotamHktSummary(n, st, getFocusIntervalsForScope(n));
 
         let shape = null;
         if (n.geometryType === 'polygon' && Array.isArray(n.coordinates) && n.coordinates.length >= 3) {
@@ -1343,22 +1514,22 @@
       if (/\b(FIREWORK|FIREWORKS|PYROTECHNIC)\b/.test(text)) {
         return { label: 'Fireworks', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' };
       }
-      if (/\b(LIGHTING|LASER|LIGHT\s*SHOW|SEARCHLIGHT|DRONE\s*LIGHT)\b/.test(text) || /^Q(WL|WE)/.test(qCode)) {
+      if (/\b(LIGHTING|LASER|LIGHT\s*SHOW|LIGHT\s*DISPLAY|SEARCHLIGHT|DRONE\s*LIGHT|DRONE\s*SHOW|ILLUMINATION)\b/.test(text)) {
         return { label: 'Lighting Show', cls: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30' };
       }
-      if (/\b(FIRING|LIVE\s*FIRE|SMALL\s*ARMS|ARTILLERY|ORDNANCE|BOMBING|GUNNERY)\b/.test(text) || qCode === 'QWMLW') {
+      if (/\b(FIRING|LIVE\s*FIRE|SMALL\s*ARMS|ARTILLERY|ORDNANCE|BOMBING|GUNNERY)\b/.test(text) || qCode.startsWith('QWM')) {
         return { label: 'Firing / Danger', cls: 'bg-red-500/15 text-red-300 border-red-500/30' };
       }
-      if (/\b(UAS|UNMANNED|DRONE|RPAS|BVLOS|MODEL\s*ACFT)\b/.test(text) || qCode === 'QWULW') {
+      if (/\b(UAS|UNMANNED|DRONE|RPAS|BVLOS|MODEL\s*ACFT)\b/.test(text) || /^QW[UZ]/.test(qCode)) {
         return { label: 'UAS / Drone', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' };
       }
-      if (/\b(PARACHUT|PARA\s*DROP|SKYDIVE|PARAGLID|HANG\s*GLID)\b/.test(text) || qCode === 'QWPLW') {
+      if (/\b(PARACHUT|PARA\s*DROP|SKYDIVE|PARAGLID|HANG\s*GLID)\b/.test(text) || qCode.startsWith('QWP')) {
         return { label: 'Parachuting', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' };
       }
-      if (/\b(AEROBATIC|AIR\s*SHOW|FLYPAST|HELICOPTER|SLING\s*LOAD)\b/.test(text)) {
+      if (/\b(AEROBATIC|AIR\s*SHOW|FLYPAST|HELICOPTER|SLING\s*LOAD)\b/.test(text) || /^QW[AB]/.test(qCode)) {
         return { label: 'Air Ops', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' };
       }
-      if (/\b(CRANE|OBST|TOWER|MAST|BALLOON|KITE)\b/.test(text) || qCode.startsWith('QOB')) {
+      if (/\b(CRANE|OBST|TOWER|MAST|BALLOON|KITE)\b/.test(text) || /^Q(OB|WL|WC)/.test(qCode)) {
         return { label: 'Obstacle', cls: 'bg-orange-500/15 text-orange-300 border-orange-500/30' };
       }
       if (/\b(VHD\d+|VHR\d+|VHP\d+|SUA|SPECIAL\s*USE|RESTRICTED\s*AREA|DANGER\s*AREA|PROHIBITED|TEMPORARY\s*RESERVED)\b/.test(text) || /^Q[RDP]/.test(qCode)) {
@@ -1373,16 +1544,19 @@
 
       const allNonExpired = seriesCNotams.filter(n => getNotamStatus(n).code !== 'expired');
       const liveCount = allNonExpired.filter(n => getNotamStatus(n).code === 'live').length;
-      const activeTodayCount = allNonExpired.filter(isNotamActiveToday).length;
-      const ratioText = `(${liveCount} live · ${activeTodayCount}/${allNonExpired.length})`;
+      const activeTodayCount = seriesCNotams.filter(isNotamActiveToday).length;
+      const totalActivePool = seriesCNotams.filter(n => getNotamStatus(n).code !== 'expired' || isNotamActiveToday(n)).length;
+      const ratioText = `(${liveCount} live · ${activeTodayCount}/${totalActivePool})`;
 
       document.getElementById('notamRatio').textContent = ratioText;
       document.getElementById('mobileBadgeCount').textContent = ratioText;
 
+      const isCompare = scopeFilter === 'compare';
       const items = getVisibleNotams().filter(n => {
         if (!q) return true;
         const cat = getNotamCategory(n);
-        return `${cat.label} ${n.notamNo} ${n.title} ${n.rawText}`.toLowerCase().includes(q);
+        const diff = isCompare ? getTodayTmrDiff(n) : null;
+        return `${cat.label} ${diff ? diff.label : ''} ${n.notamNo} ${n.title} ${n.rawText}`.toLowerCase().includes(q);
       });
       if (!items.length) {
         const emptyMsg = scopeFilter === 'live'
@@ -1398,7 +1572,6 @@
         return;
       }
 
-      const isCompare = scopeFilter === 'compare';
       let summaryHtml = '';
       if (isCompare) {
         const newTmrCount = items.filter(n => getTodayTmrDiff(n)?.code === 'new_tmr').length;
@@ -1418,7 +1591,7 @@
         const diff = isCompare ? getTodayTmrDiff(n) : null;
         const cat = getNotamCategory(n);
         const isLive = st.code === 'live';
-        const { hktTime, countdown } = getNotamHktSummary(n, st);
+        const { hktTime, countdown } = getNotamHktSummary(n, st, getFocusIntervalsForScope(n));
         const dotHtml = (isLive && !isCompare)
           ? `<span class="relative flex h-2 w-2 shrink-0"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span></span>`
           : `<span class="w-2 h-2 rounded-full ${diff ? diff.dot : st.dot} shrink-0"></span>`;
