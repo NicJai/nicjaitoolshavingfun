@@ -129,14 +129,14 @@
     <!-- Filter Controls -->
     <div class="px-3.5 pt-3 pb-2.5 border-b border-slate-800/80 space-y-2 shrink-0">
       <div class="flex items-center justify-between gap-2">
-        <div class="grid grid-cols-3 gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-800 text-[11px] flex-1">
+        <div class="grid grid-cols-4 gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-800 text-[11px] flex-1">
           <button
             id="filterLiveBtn"
             type="button"
             onclick="setScopeFilter('live')"
             class="py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors"
           >
-            Live Now
+            Live
           </button>
           <button
             id="filterTodayBtn"
@@ -144,7 +144,15 @@
             onclick="setScopeFilter('today')"
             class="py-1 rounded-md font-medium bg-slate-800 text-white transition-colors"
           >
-            Active Today
+            Today
+          </button>
+          <button
+            id="filterTmrBtn"
+            type="button"
+            onclick="setScopeFilter('tmr')"
+            class="py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors"
+          >
+            Tmr
           </button>
           <button
             id="filterAllBtn"
@@ -830,6 +838,12 @@
       return getNotamScheduleIntervals(notam, hkt.startUtc, hkt.endUtc).length > 0;
     }
 
+    function isNotamActiveTmr(notam) {
+      const tmrRef = new Date(getEffectiveNow().getTime() + 86400000);
+      const tmrHkt = getNowHKT(tmrRef);
+      return getNotamScheduleIntervals(notam, tmrHkt.startUtc, tmrHkt.endUtc).length > 0;
+    }
+
     function getNotamStatus(notam) {
       const now = getEffectiveNow();
       const toD = notam.validToUtc ? new Date(notam.validToUtc) : null;
@@ -1165,7 +1179,9 @@
         ? seriesCNotams.filter(n => getNotamStatus(n).code === 'live')
         : scopeFilter === 'today'
           ? seriesCNotams.filter(isNotamActiveToday)
-          : seriesCNotams.filter(n => getNotamStatus(n).code !== 'expired');
+          : scopeFilter === 'tmr'
+            ? seriesCNotams.filter(isNotamActiveTmr)
+            : seriesCNotams.filter(n => getNotamStatus(n).code !== 'expired');
       return [...list].sort((a, b) => rank[getNotamStatus(a).code] - rank[getNotamStatus(b).code]);
     }
 
@@ -1252,6 +1268,7 @@
       const idleCls = 'py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors';
       document.getElementById('filterLiveBtn').className = scope === 'live' ? activeCls : idleCls;
       document.getElementById('filterTodayBtn').className = scope === 'today' ? activeCls : idleCls;
+      document.getElementById('filterTmrBtn').className = scope === 'tmr' ? activeCls : idleCls;
       document.getElementById('filterAllBtn').className = scope === 'all' ? activeCls : idleCls;
       refreshAll();
     }
@@ -1312,7 +1329,9 @@
           ? 'No Series-C NOTAMs live right now'
           : scopeFilter === 'today'
             ? 'No Series-C NOTAMs active today'
-            : 'No Series-C NOTAMs';
+            : scopeFilter === 'tmr'
+              ? 'No Series-C NOTAMs active tomorrow'
+              : 'No Series-C NOTAMs';
         box.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">${emptyMsg}</div>`;
         return;
       }
@@ -1434,7 +1453,7 @@
       dateEl.textContent = isPreview ? `Preview ${hkt.dateStr} HKT` : `${hkt.dateStr} HKT`;
       dateEl.className = isPreview ? 'font-mono text-[10.5px] text-amber-300' : 'font-mono text-[10.5px] text-slate-400';
 
-      if (liveBtn) liveBtn.textContent = isPreview ? `@ ${hkt.hhmm}` : 'Live Now';
+      if (liveBtn) liveBtn.textContent = isPreview ? `@ ${hkt.hhmm}` : 'Live';
       if (!isPreview) {
         const input = document.getElementById('previewTimeInput');
         if (input && document.activeElement !== input) input.value = dateToHktInput(new Date());
