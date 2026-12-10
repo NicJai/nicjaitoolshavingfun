@@ -129,7 +129,7 @@
     <!-- Filter Controls -->
     <div class="px-3.5 pt-3 pb-2.5 border-b border-slate-800/80 space-y-2 shrink-0">
       <div class="flex items-center justify-between gap-2">
-        <div class="grid grid-cols-4 gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-800 text-[11px] flex-1">
+        <div class="grid grid-cols-5 gap-0.5 bg-slate-900 p-0.5 rounded-lg border border-slate-800 text-[10.5px] flex-1">
           <button
             id="filterLiveBtn"
             type="button"
@@ -153,6 +153,15 @@
             class="py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors"
           >
             Tmr
+          </button>
+          <button
+            id="filterCompareBtn"
+            type="button"
+            onclick="setScopeFilter('compare')"
+            class="py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors"
+            title="Compare Today vs Tomorrow"
+          >
+            vs Tmr
           </button>
           <button
             id="filterAllBtn"
@@ -1173,7 +1182,51 @@
       safeMove(22.335, 114.14, 11, true);
     }
 
+    function getTodayTmrDiff(notam) {
+      const today = isNotamActiveToday(notam);
+      const tmr = isNotamActiveTmr(notam);
+      if (!today && tmr) {
+        return {
+          code: 'new_tmr',
+          rank: 0,
+          label: '+ NEW TMR',
+          color: '#a855f7',
+          dot: 'bg-purple-400',
+          badgeCls: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+          borderCls: 'border-purple-500/40 hover:border-purple-400/60'
+        };
+      }
+      if (today && tmr) {
+        return {
+          code: 'both',
+          rank: 1,
+          label: 'BOTH',
+          color: '#3b82f6',
+          dot: 'bg-blue-400',
+          badgeCls: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+          borderCls: 'border-slate-800/80 hover:border-blue-500/40'
+        };
+      }
+      if (today && !tmr) {
+        return {
+          code: 'ends_today',
+          rank: 2,
+          label: 'ENDS TODAY',
+          color: '#f59e0b',
+          dot: 'bg-amber-400',
+          badgeCls: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+          borderCls: 'border-amber-500/35 hover:border-amber-400/60'
+        };
+      }
+      return null;
+    }
+
     function getVisibleNotams() {
+      if (scopeFilter === 'compare') {
+        return seriesCNotams
+          .filter(n => getTodayTmrDiff(n) !== null)
+          .sort((a, b) => getTodayTmrDiff(a).rank - getTodayTmrDiff(b).rank);
+      }
       const rank = { live: 0, today: 1, upcoming: 2, expired: 3 };
       const list = scopeFilter === 'live'
         ? seriesCNotams.filter(n => getNotamStatus(n).code === 'live')
@@ -1188,39 +1241,45 @@
     function renderNotamsOnMap() {
       notamLayer.clearLayers();
       Object.keys(notamLayersById).forEach(k => delete notamLayersById[k]);
+      const isCompare = scopeFilter === 'compare';
 
       for (const n of getVisibleNotams()) {
         if (!Number.isFinite(n.lat) || !Number.isFinite(n.lng)) continue;
         const st = getNotamStatus(n);
+        const diff = isCompare ? getTodayTmrDiff(n) : null;
         const isLive = st.code === 'live';
+        const strokeColor = diff ? diff.color : st.color;
+        const pinDotCls = diff ? diff.dot : st.dot;
         const { hktTime, countdown } = getNotamHktSummary(n, st);
 
         let shape = null;
         if (n.geometryType === 'polygon' && Array.isArray(n.coordinates) && n.coordinates.length >= 3) {
-          shape = L.polygon(n.coordinates, { color: st.color, weight: isLive ? 2.2 : 1.5, fillColor: st.color, fillOpacity: isLive ? 0.24 : 0.12 }).addTo(notamLayer);
+          shape = L.polygon(n.coordinates, { color: strokeColor, weight: (isLive || diff?.code === 'new_tmr') ? 2.2 : 1.5, fillColor: strokeColor, fillOpacity: (isLive || diff?.code === 'new_tmr') ? 0.24 : 0.12 }).addTo(notamLayer);
         } else if (n.geometryType === 'polyline' && Array.isArray(n.coordinates) && n.coordinates.length >= 2) {
-          shape = L.polyline(n.coordinates, { color: st.color, weight: isLive ? 3.5 : 2.5, dashArray: isLive ? null : '6, 5' }).addTo(notamLayer);
+          shape = L.polyline(n.coordinates, { color: strokeColor, weight: isLive ? 3.5 : 2.5, dashArray: (isLive || diff) ? null : '6, 5' }).addTo(notamLayer);
         } else {
-          shape = L.circle([n.lat, n.lng], { radius: n.radius || 400, color: st.color, weight: isLive ? 2 : 1.5, fillColor: st.color, fillOpacity: isLive ? 0.22 : 0.12, dashArray: isLive ? null : '4, 4' }).addTo(notamLayer);
+          shape = L.circle([n.lat, n.lng], { radius: n.radius || 400, color: strokeColor, weight: (isLive || diff?.code === 'new_tmr') ? 2 : 1.5, fillColor: strokeColor, fillOpacity: (isLive || diff?.code === 'new_tmr') ? 0.22 : 0.12, dashArray: (isLive || diff?.code === 'both') ? null : '4, 4' }).addTo(notamLayer);
         }
 
-        const pinHtml = isLive
+        const pinHtml = (isLive && !isCompare)
           ? `<span class="relative flex h-3 w-3"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-400 border border-slate-950 shadow"></span></span>`
-          : `<span class="block w-2.5 h-2.5 rounded-full ${st.dot} border border-slate-950 shadow"></span>`;
+          : `<span class="block w-2.5 h-2.5 rounded-full ${pinDotCls} border border-slate-950 shadow"></span>`;
 
         const pin = L.marker([n.lat, n.lng], {
           icon: L.divIcon({
             html: pinHtml,
             className: '',
-            iconSize: isLive ? [12, 12] : [10, 10],
-            iconAnchor: isLive ? [6, 6] : [5, 5]
+            iconSize: (isLive && !isCompare) ? [12, 12] : [10, 10],
+            iconAnchor: (isLive && !isCompare) ? [6, 6] : [5, 5]
           })
         }).addTo(notamLayer);
 
         const utm = latLngToMgrs(n.lat, n.lng, 4);
-        const badgeHtml = isLive
-          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono text-[9.5px] font-semibold">LIVE</span>`
-          : `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[9.5px]">${st.label}</span>`;
+        const badgeHtml = diff
+          ? `<span class="px-1.5 py-0.5 rounded border font-mono text-[9.5px] font-semibold ${diff.badgeCls}">${diff.label}</span>`
+          : isLive
+            ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono text-[9.5px] font-semibold">LIVE</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[9.5px]">${st.label}</span>`;
 
         const popup = `
           <div class="space-y-1.5 text-xs max-w-[270px]">
@@ -1242,7 +1301,7 @@
           </div>
         `;
 
-        const tip = `${isLive ? '● LIVE · ' : ''}${n.notamNo} · ${n.upperLimit}`;
+        const tip = `${diff ? `${diff.label} · ` : (isLive ? '● LIVE · ' : '')}${n.notamNo} · ${n.upperLimit}`;
         if (shape) shape.bindTooltip(tip, { sticky: true, className: 'notam-tip' }).bindPopup(popup);
         pin.bindTooltip(tip, { direction: 'top', offset: [0, -8], className: 'notam-tip' }).bindPopup(popup);
         notamLayersById[n.id] = pin;
@@ -1269,6 +1328,7 @@
       document.getElementById('filterLiveBtn').className = scope === 'live' ? activeCls : idleCls;
       document.getElementById('filterTodayBtn').className = scope === 'today' ? activeCls : idleCls;
       document.getElementById('filterTmrBtn').className = scope === 'tmr' ? activeCls : idleCls;
+      document.getElementById('filterCompareBtn').className = scope === 'compare' ? activeCls : idleCls;
       document.getElementById('filterAllBtn').className = scope === 'all' ? activeCls : idleCls;
       refreshAll();
     }
@@ -1331,27 +1391,49 @@
             ? 'No Series-C NOTAMs active today'
             : scopeFilter === 'tmr'
               ? 'No Series-C NOTAMs active tomorrow'
-              : 'No Series-C NOTAMs';
+              : scopeFilter === 'compare'
+                ? 'No Series-C NOTAMs active today or tomorrow'
+                : 'No Series-C NOTAMs';
         box.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">${emptyMsg}</div>`;
         return;
       }
 
-      box.innerHTML = items.map(n => {
+      const isCompare = scopeFilter === 'compare';
+      let summaryHtml = '';
+      if (isCompare) {
+        const newTmrCount = items.filter(n => getTodayTmrDiff(n)?.code === 'new_tmr').length;
+        const bothCount = items.filter(n => getTodayTmrDiff(n)?.code === 'both').length;
+        const endsTodayCount = items.filter(n => getTodayTmrDiff(n)?.code === 'ends_today').length;
+        summaryHtml = `
+          <div class="grid grid-cols-3 gap-1.5 pb-1 font-mono text-[10px]">
+            <div class="bg-purple-500/10 border border-purple-500/30 rounded-md px-2 py-1 text-center text-purple-300">+${newTmrCount} New Tmr</div>
+            <div class="bg-blue-500/10 border border-blue-500/30 rounded-md px-2 py-1 text-center text-blue-300">${bothCount} Both</div>
+            <div class="bg-amber-500/10 border border-amber-500/30 rounded-md px-2 py-1 text-center text-amber-300">${endsTodayCount} Ends</div>
+          </div>
+        `;
+      }
+
+      box.innerHTML = summaryHtml + items.map(n => {
         const st = getNotamStatus(n);
+        const diff = isCompare ? getTodayTmrDiff(n) : null;
         const cat = getNotamCategory(n);
         const isLive = st.code === 'live';
         const { hktTime, countdown } = getNotamHktSummary(n, st);
-        const dotHtml = isLive
+        const dotHtml = (isLive && !isCompare)
           ? `<span class="relative flex h-2 w-2 shrink-0"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span></span>`
-          : `<span class="w-2 h-2 rounded-full ${st.dot} shrink-0"></span>`;
+          : `<span class="w-2 h-2 rounded-full ${diff ? diff.dot : st.dot} shrink-0"></span>`;
+        const cardBorder = diff
+          ? diff.borderCls
+          : (isLive ? 'border-emerald-500/40 hover:border-emerald-400/60' : 'border-slate-800/80 hover:border-blue-500/40');
 
         return `
-          <div onclick="focusNotam('${n.id}')" class="bg-slate-900/70 hover:bg-slate-900 border ${isLive ? 'border-emerald-500/40 hover:border-emerald-400/60' : 'border-slate-800/80 hover:border-blue-500/40'} rounded-lg p-2.5 cursor-pointer transition-colors">
+          <div onclick="focusNotam('${n.id}')" class="bg-slate-900/70 hover:bg-slate-900 border ${cardBorder} rounded-lg p-2.5 cursor-pointer transition-colors">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 min-w-0">
                 ${dotHtml}
                 <span class="px-1.5 py-0.5 rounded border font-sans text-[10px] font-semibold leading-none truncate ${cat.cls}">${esc(cat.label)}</span>
-                ${isLive ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[9px] font-semibold leading-none shrink-0">LIVE</span>' : ''}
+                ${diff ? `<span class="px-1.5 py-0.5 rounded border font-mono text-[9px] font-semibold leading-none shrink-0 ${diff.badgeCls}">${diff.label}</span>` : ''}
+                ${(isLive && !isCompare) ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[9px] font-semibold leading-none shrink-0">LIVE</span>' : ''}
               </div>
               <span class="font-mono text-[10.5px] font-medium text-sky-300 shrink-0">${esc(n.upperLimit)}</span>
             </div>
