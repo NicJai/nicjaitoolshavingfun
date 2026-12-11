@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'self';">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GFS Medical Admin Dashboard</title>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --surface-alt: #f8fafc;
+            --border: #cbd5e1;
+            --border-soft: #e2e8f0;
+            --text: #0f172a;
+            --muted: #475569;
+            --subtle: #64748b;
+            --primary: #0369a1;
+            --primary-bright: #0284c7;
+            --emerald: #059669;
+            --rose: #dc2626;
+            --rose-bg: #fee2e2;
+            --indigo: #4f46e5;
+            --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--sans);
+            line-height: 1.45;
+            padding-bottom: 48px;
+        }
+        .hidden { display: none !important; }
+
+        .topbar {
+            background: #0f172a;
+            color: #ffffff;
+            border-bottom: 3px solid #4f46e5;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.18);
+        }
+        .topbar-inner {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 12px 18px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .brand h1 { margin: 0; font-size: 1.12rem; font-weight: 800; }
+        .admin-badge {
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            background: rgba(129, 140, 248, 0.2);
+            border: 1px solid rgba(165, 180, 252, 0.45);
+            color: #c7d2fe;
+        }
+        .zero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(52, 211, 153, 0.45);
+            color: #6ee7b7;
+            cursor: help;
+        }
+        .top-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .folder-btn {
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            background: rgba(30, 41, 59, 0.9);
+            color: #f8fafc;
+            border-radius: 9px;
+            padding: 8px 13px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .folder-btn:hover { background: rgba(51, 65, 85, 0.95); }
+        .folder-btn.connected {
+            background: rgba(5, 150, 105, 0.24);
+            border-color: #34d399;
+            color: #a7f3d0;
+        }
+
+        .container {
+            max-width: 1180px;
+            margin: 18px auto 0;
+            padding: 0 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px 20px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        }
+        .card-hdr {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding-bottom: 10px;
+            margin-bottom: 14px;
+            border-bottom: 1px solid var(--border-soft);
+        }
+        .card-title { margin: 0; font-size: 0.98rem; font-weight: 800; color: var(--text); }
+
+        .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .btn {
+            border: 1px solid transparent;
+            border-radius: 9px;
+            padding: 9px 14px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #e2e8f0;
+            color: var(--text);
+        }
+        .btn:hover:not(:disabled) { filter: brightness(0.96); }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-emerald { background: var(--emerald); color: #ffffff; }
+        .btn-indigo { background: var(--indigo); color: #ffffff; }
+        .btn-rose { background: var(--rose); color: #ffffff; }
+        .btn-outline { background: #ffffff; border-color: var(--border); color: var(--text); }
+
+        input[type="text"] {
+            width: 100%;
+            border: 1.5px solid var(--border);
+            border-radius: 9px;
+            padding: 9px 12px;
+            font-size: 0.88rem;
+            font-family: var(--sans);
+            color: var(--text);
+            background: var(--surface-alt);
+        }
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--primary-bright);
+            background: #ffffff;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+        }
+        @media (max-width: 860px) {
+            .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        .kpi-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 16px;
+        }
+        .kpi-lbl { font-size: 0.74rem; font-weight: 700; color: var(--muted); }
+        .kpi-val { font-size: 1.55rem; font-weight: 800; font-family: var(--mono); margin-top: 4px; color: var(--text); }
+        .kpi-sub { font-size: 0.74rem; color: var(--subtle); margin-top: 2px; }
+        .split-bar {
+            height: 7px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            overflow: hidden;
+            display: flex;
+            margin-top: 8px;
+        }
+        .split-cv { background: #0284c7; }
+        .split-sar { background: #d97706; }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+        }
+        @media (max-width: 760px) {
+            .charts-grid { grid-template-columns: 1fr; }
+        }
+        .bar-list { display: flex; flex-direction: column; gap: 8px; }
+        .bar-item { display: flex; flex-direction: column; gap: 3px; }
+        .bar-meta { display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 700; }
+        .bar-track { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+        .bar-fill { height: 100%; background: #0284c7; border-radius: 999px; }
+        .bar-fill.ho { background: #4f46e5; }
+
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+        .filter-pill {
+            border: 1px solid var(--border);
+            background: var(--surface-alt);
+            color: var(--muted);
+            border-radius: 999px;
+            padding: 5px 12px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .filter-pill.active {
+            background: #0f172a;
+            border-color: #0f172a;
+            color: #ffffff;
+        }
+
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid var(--border-soft);
+            border-radius: 10px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+            font-variant-numeric: tabular-nums;
+        }
+        th, td {
+            padding: 9px 10px;
+            border-bottom: 1px solid var(--border-soft);
+            text-align: left;
+            vertical-align: middle;
+        }
+        th {
+            background: var(--surface-alt);
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+        tbody tr { cursor: pointer; }
+        tbody tr:hover { background: #f0f9ff; }
+        tbody tr:last-child td { border-bottom: none; }
+
+        .tag-bls {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 5px;
+            font-size: 0.68rem;
+            font-weight: 800;
+            background: var(--rose-bg);
+            color: #991b1b;
+        }
+
+        .detail-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+        @media (max-width: 760px) {
+            .detail-grid { grid-template-columns: 1fr; }
+        }
+        .kv {
+            background: var(--surface-alt);
+            border: 1px solid var(--border-soft);
+            border-radius: 9px;
+            padding: 9px 12px;
+        }
+        .kv.full { grid-column: 1 / -1; }
+        .kv-k {
+            display: block;
+            font-size: 0.68rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--subtle);
+            margin-bottom: 2px;
+        }
+        .kv-v { font-size: 0.86rem; font-weight: 600; color: var(--text); word-break: break-word; }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.58);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 80;
+        }
+        .modal-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            max-width: 780px;
+            width: 100%;
+            max-height: 86vh;
+            overflow-y: auto;
+            padding: 18px 20px;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #0f172a;
+            color: #ffffff;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+            z-index: 95;
+        }
+        .toast.err { background: #b91c1c; }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <h1>🚁 GFS Medical Admin Dashboard</h1>
+                <span class="admin-badge">Authorized Analytics</span>
+                <span class="zero-badge" title="Enforced by browser CSP (connect-src 'none'): zero data leaves this computer.">🔒 100% Local · Zero Upload</span>
+            </div>
+            <div class="top-controls">
+                <button type="button" id="btnOpenFolder" class="folder-btn">📂 Open Records Folder</button>
+                <button type="button" id="btnSyncFolder" class="folder-btn hidden">🔄 Sync Folder</button>
+                <button type="button" id="btnLoadFiles" class="folder-btn">📥 Load .csv Files</button>
+                <input type="file" id="csvFileInput" accept=".csv,text/csv" multiple class="hidden">
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-lbl">Total Cases</div>
+                <div id="kpiTotal" class="kpi-val">0</div>
+                <div id="kpiSourceSub" class="kpi-sub">Open your records folder or load .csv files</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-lbl">CASEVAC vs SAR</div>
+                <div id="kpiSplit" class="kpi-val">0 / 0</div>
+                <div class="split-bar">
+                    <div id="barCv" class="split-cv" style="width:50%;"></div>
+                    <div id="barSar" class="split-sar" style="width:50%;"></div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-lbl">BLS Arrest Cases</div>
+                <div id="kpiBls" class="kpi-val">0</div>
+                <div id="kpiRoscSub" class="kpi-sub">0 with ROSC logged</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-lbl">Avg Response (Callout → Contact)</div>
+                <div id="kpiResp" class="kpi-val">—</div>
+                <div id="kpiSceneSub" class="kpi-sub">Avg On-scene: —</div>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <section class="card">
+                <div class="card-hdr">
+                    <h2 class="card-title">Top Call-out Locations</h2>
+                </div>
+                <div id="locBreakdown" class="bar-list"></div>
+            </section>
+            <section class="card">
+                <div class="card-hdr">
+                    <h2 class="card-title">Top Handover Destinations</h2>
+                </div>
+                <div id="hoBreakdown" class="bar-list"></div>
+            </section>
+        </div>
+
+        <section class="card">
+            <div class="card-hdr">
+                <h2 class="card-title">Clinical Records Log (<span id="recordsCount">0</span>)</h2>
+                <div class="btn-row">
+                    <button type="button" id="btnExportAllCsv" class="btn btn-emerald" disabled>⬇️ Export Master Excel (.csv)</button>
+                </div>
+            </div>
+            <div class="filter-bar">
+                <div style="flex:1;min-width:220px;max-width:440px;">
+                    <input type="text" id="searchInput" placeholder="Search Case No., Initials, Location, CC, Meds, Handover...">
+                </div>
+                <div class="filter-pills">
+                    <button type="button" class="filter-pill active" data-filter="ALL">All</button>
+                    <button type="button" class="filter-pill" data-filter="CASEVAC">CASEVAC</button>
+                    <button type="button" class="filter-pill" data-filter="SAR">SAR</button>
+                    <button type="button" class="filter-pill" data-filter="BLS">BLS Only</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Ingested</th>
+                            <th>Case No.</th>
+                            <th>Initials</th>
+                            <th>Date</th>
+                            <th>Mission</th>
+                            <th>Location</th>
+                            <th>Sex / Age</th>
+                            <th>Chief Complaint</th>
+                            <th>Resp / Scene</th>
+                            <th>Handover</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recordsTbody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <div id="detailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+        <div class="modal-card">
+            <div class="card-hdr">
+                <h3 id="detailModalTitle" class="card-title">Case Details</h3>
+                <button type="button" id="btnCloseDetail" class="btn btn-outline" style="padding:5px 10px;">✕</button>
+            </div>
+            <div id="detailModalBody" class="detail-grid" style="margin-bottom:14px;"></div>
+            <div class="btn-row" style="justify-content:flex-end;">
+                <button type="button" id="btnDetailCopyTsv" class="btn btn-indigo">📋 Copy Excel Row</button>
+                <button type="button" id="btnDetailDelete" class="btn btn-rose">🗑️ Delete Record</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const CSV_HEADERS = [
+                'IngestedAt', 'CaseNumber', 'CrewInitials', 'MissionDate', 'MissionType',
+                'CategoryOrNature', 'CalloutLocation', 'CalloutTime', 'ContactTime',
+                'OnboardTime', 'HandoverTime', 'ResponseMins', 'OnSceneMins',
+                'Sex', 'Age', 'Allergy', 'ChiefComplaint', 'ClinicalSummary',
+                'VitalsCount', 'FirstVitals', 'LastVitals', 'Assessments',
+                'Injuries', 'TraumaEquipment', 'Medications', 'BlsSummary',
+                'HandoverTo', 'BaseRemarks'
+            ];
+
+            let records = [];
+            let dirHandle = null;
+            let activeFilter = 'ALL';
+            let selectedRecordIdx = -1;
+            let toastTimer = null;
+
+            const el = (id) => document.getElementById(id);
+
+            function showToast(msg, isErr) {
+                const t = el('toast');
+                t.textContent = msg;
+                t.className = 'toast' + (isErr ? ' err' : '');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => { t.classList.add('hidden'); }, 3000);
+            }
+
+            function escapeHtml(str) {
+                return String(str == null ? '' : str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function formatLocalHHMM(ts) {
+                const s = String(ts || '').trim();
+                if (!s) return '—';
+                if (/Z$/i.test(s)) {
+                    const d = new Date(s);
+                    if (!isNaN(d.getTime())) {
+                        const pad = (n) => (n < 10 ? '0' : '') + n;
+                        return pad(d.getHours()) + ':' + pad(d.getMinutes());
+                    }
+                }
+                return s.slice(11, 16) || s;
+            }
+
+            function csvCell(val) {
+                const s = String(val == null ? '' : val);
+                if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+                return s;
+            }
+
+            function rowsToCsv(rows) {
+                const lines = [CSV_HEADERS.map(csvCell).join(',')];
+                rows.forEach((r) => {
+                    lines.push(CSV_HEADERS.map((h) => csvCell(r[h])).join(','));
+                });
+                return '\uFEFF' + lines.join('\r\n');
+            }
+
+            function parseCsvRecords(text) {
+                const clean = String(text || '').replace(/^\uFEFF/, '');
+                const rows = [];
+                let row = [];
+                let cur = '';
+                let inQuotes = false;
+                for (let i = 0; i < clean.length; i++) {
+                    const ch = clean[i];
+                    if (inQuotes) {
+                        if (ch === '"' && clean[i + 1] === '"') {
+                            cur += '"';
+                            i++;
+                        } else if (ch === '"') {
+                            inQuotes = false;
+                        } else {
+                            cur += ch;
+                        }
+                    } else {
+                        if (ch === '"') {
+                            inQuotes = true;
+                        } else if (ch === ',') {
+                            row.push(cur);
+                            cur = '';
+                        } else if (ch === '\r') {
+                            if (clean[i + 1] === '\n') i++;
+                            row.push(cur);
+                            rows.push(row);
+                            row = [];
+                            cur = '';
+                        } else if (ch === '\n') {
+                            row.push(cur);
+                            rows.push(row);
+                            row = [];
+                            cur = '';
+                        } else {
+                            cur += ch;
+                        }
+                    }
+                }
+                if (cur.length > 0 || row.length > 0) {
+                    row.push(cur);
+                    rows.push(row);
+                }
+                if (rows.length < 2) return [];
+                const hdr = rows[0];
+                const out = [];
+                for (let r = 1; r < rows.length; r++) {
+                    const cols = rows[r];
+                    if (!cols || cols.length === 0 || (cols.length === 1 && cols[0] === '')) continue;
+                    const obj = {};
+                    hdr.forEach((h, idx) => { obj[h] = cols[idx] !== undefined ? cols[idx] : ''; });
+                    out.push(obj);
+                }
+                return out;
+            }
+
+            function mergeRecordsFromFiles(parsedList) {
+                const mapByCase = new Map();
+                parsedList.forEach((obj) => {
+                    const key = (obj.CaseNumber || obj._fileName || String(Math.random())).trim();
+                    const existing = mapByCase.get(key);
+                    if (!existing || String(obj.IngestedAt || '') >= String(existing.IngestedAt || '')) {
+                        mapByCase.set(key, obj);
+                    }
+                });
+                records = Array.from(mapByCase.values()).sort((a, b) =>
+                    String(b.IngestedAt || '').localeCompare(String(a.IngestedAt || ''))
+                );
+                renderDashboard();
+            }
+
+            async function syncFromConnectedFolder() {
+                if (!dirHandle) return;
+                const all = [];
+                for await (const entry of dirHandle.values()) {
+                    if (entry.kind !== 'file' || !/\.csv$/i.test(entry.name)) continue;
+                    try {
+                        const file = await entry.getFile();
+                        const parsed = parseCsvRecords(await file.text());
+                        parsed.forEach((obj) => {
+                            if (obj.CaseNumber || obj.MissionType) {
+                                obj._fileName = entry.name;
+                                all.push(obj);
+                            }
+                        });
+                    } catch (e) {}
+                }
+                mergeRecordsFromFiles(all);
+            }
+
+            async function openRecordsFolder() {
+                if (typeof window.showDirectoryPicker !== 'function') {
+                    showToast('Direct folder access requires Chrome or Edge — use "Load .csv Files" instead', true);
+                    return;
+                }
+                try {
+                    const picked = await window.showDirectoryPicker({ mode: 'readwrite' });
+                    dirHandle = picked;
+                    const btn = el('btnOpenFolder');
+                    btn.textContent = '📂 Folder: ' + picked.name;
+                    btn.classList.add('connected');
+                    el('btnSyncFolder').classList.remove('hidden');
+                    el('kpiSourceSub').textContent = 'Synced from folder "' + picked.name + '"';
+                    await syncFromConnectedFolder();
+                    showToast('Loaded ' + records.length + ' cases from "' + picked.name + '"');
+                } catch (err) {
+                    if (err && err.name !== 'AbortError') {
+                        showToast('Could not open folder: ' + err.message, true);
+                    }
+                }
+            }
+
+            function renderBreakdown(containerId, countsMap, isHandover) {
+                const box = el(containerId);
+                const entries = Array.from(countsMap.entries())
+                    .filter(([k]) => Boolean(k))
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 5);
+                if (entries.length === 0) {
+                    box.innerHTML = '<div style="font-size:0.8rem;color:#64748b;font-style:italic;">No data yet.</div>';
+                    return;
+                }
+                const max = entries[0][1] || 1;
+                box.innerHTML = entries.map(([label, cnt]) => {
+                    const pct = Math.round((cnt / max) * 100);
+                    return '<div class="bar-item">' +
+                        '<div class="bar-meta"><span>' + escapeHtml(label) + '</span><span>' + cnt + '</span></div>' +
+                        '<div class="bar-track"><div class="bar-fill' + (isHandover ? ' ho' : '') + '" style="width:' + pct + '%;"></div></div>' +
+                    '</div>';
+                }).join('');
+            }
+
+            function renderDashboard() {
+                const total = records.length;
+                const cv = records.filter((r) => r.MissionType === 'CASEVAC').length;
+                const sar = records.filter((r) => r.MissionType === 'SAR').length;
+                const blsList = records.filter((r) => Boolean(r.BlsSummary));
+                const roscCount = blsList.filter((r) => /ROSC/i.test(r.BlsSummary)).length;
+
+                const respNums = records
+                    .filter((r) => r.ResponseMins !== '' && r.ResponseMins != null && !isNaN(Number(r.ResponseMins)))
+                    .map((r) => Number(r.ResponseMins));
+                const sceneNums = records
+                    .filter((r) => r.OnSceneMins !== '' && r.OnSceneMins != null && !isNaN(Number(r.OnSceneMins)))
+                    .map((r) => Number(r.OnSceneMins));
+                const avg = (arr) => arr.length ? (arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1) + ' min' : '—';
+
+                el('kpiTotal').textContent = String(total);
+                el('recordsCount').textContent = String(total);
+                el('kpiSplit').textContent = cv + ' / ' + sar;
+                const cvPct = total ? Math.round((cv / total) * 100) : 50;
+                el('barCv').style.width = cvPct + '%';
+                el('barSar').style.width = (100 - cvPct) + '%';
+                el('kpiBls').textContent = String(blsList.length);
+                el('kpiRoscSub').textContent = roscCount + ' with ROSC logged';
+                el('kpiResp').textContent = avg(respNums);
+                el('kpiSceneSub').textContent = 'Avg On-scene: ' + avg(sceneNums);
+                el('btnExportAllCsv').disabled = total === 0;
+
+                const locMap = new Map();
+                const hoMap = new Map();
+                records.forEach((r) => {
+                    const loc = (r.CalloutLocation || '').trim();
+                    const ho = (r.HandoverTo || '').trim();
+                    if (loc) locMap.set(loc, (locMap.get(loc) || 0) + 1);
+                    if (ho) hoMap.set(ho, (hoMap.get(ho) || 0) + 1);
+                });
+                renderBreakdown('locBreakdown', locMap, false);
+                renderBreakdown('hoBreakdown', hoMap, true);
+
+                const q = el('searchInput').value.trim().toLowerCase();
+                const filtered = records.map((r, idx) => ({ r, idx })).filter(({ r }) => {
+                    if (activeFilter === 'CASEVAC' && r.MissionType !== 'CASEVAC') return false;
+                    if (activeFilter === 'SAR' && r.MissionType !== 'SAR') return false;
+                    if (activeFilter === 'BLS' && !r.BlsSummary) return false;
+                    if (!q) return true;
+                    const hay = [r.CaseNumber, r.CrewInitials, r.CalloutLocation, r.ChiefComplaint, r.Medications, r.HandoverTo].join(' ').toLowerCase();
+                    return hay.includes(q);
+                });
+
+                const tbody = el('recordsTbody');
+                if (filtered.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#64748b;font-style:italic;padding:20px;">No records loaded yet. Click "Open Records Folder" or "Load .csv Files" above.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = filtered.map(({ r, idx }) => {
+                    const demo = [r.Sex || '?', r.Age || '?'].join('/');
+                    const respTxt = (r.ResponseMins !== '' && r.ResponseMins != null) ? (r.ResponseMins + 'm') : '—';
+                    const sceneTxt = (r.OnSceneMins !== '' && r.OnSceneMins != null) ? (r.OnSceneMins + 'm') : '—';
+                    return '<tr data-rec-idx="' + idx + '">' +
+                        '<td style="font-family:var(--mono);font-size:0.75rem;white-space:nowrap;">' + escapeHtml(formatLocalHHMM(r.IngestedAt)) + '</td>' +
+                        '<td style="font-family:var(--mono);font-weight:800;white-space:nowrap;">' + escapeHtml(r.CaseNumber) + '</td>' +
+                        '<td style="font-weight:700;">' + escapeHtml(r.CrewInitials) + '</td>' +
+                        '<td style="font-family:var(--mono);white-space:nowrap;">' + escapeHtml(r.MissionDate) + '</td>' +
+                        '<td style="white-space:nowrap;">' + escapeHtml([r.MissionType, r.CategoryOrNature].filter(Boolean).join(' ')) +
+                            (r.BlsSummary ? ' <span class="tag-bls">BLS</span>' : '') + '</td>' +
+                        '<td>' + escapeHtml(r.CalloutLocation || '—') + '</td>' +
+                        '<td style="white-space:nowrap;">' + escapeHtml(demo) + '</td>' +
+                        '<td>' + escapeHtml(r.ChiefComplaint || '—') + '</td>' +
+                        '<td style="font-family:var(--mono);white-space:nowrap;">' + escapeHtml(respTxt + ' / ' + sceneTxt) + '</td>' +
+                        '<td>' + escapeHtml(r.HandoverTo || '—') + '</td>' +
+                    '</tr>';
+                }).join('');
+            }
+
+            function rowToTsv(row) {
+                return CSV_HEADERS.map((h) => String(row[h] == null ? '' : row[h]).replace(/[\t\r\n]+/g, ' ')).join('\t');
+            }
+
+            function triggerCsvDownload(csvContent, filename) {
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+            }
+
+            el('btnOpenFolder').addEventListener('click', openRecordsFolder);
+            el('btnSyncFolder').addEventListener('click', async () => {
+                await syncFromConnectedFolder();
+                showToast('Synced ' + records.length + ' cases from folder');
+            });
+            el('btnLoadFiles').addEventListener('click', () => {
+                el('csvFileInput').value = '';
+                el('csvFileInput').click();
+            });
+            el('csvFileInput').addEventListener('change', async (e) => {
+                const files = Array.from(e.target.files || []);
+                if (!files.length) return;
+                const all = records.slice();
+                for (const file of files) {
+                    try {
+                        const parsed = parseCsvRecords(await file.text());
+                        parsed.forEach((obj) => {
+                            if (obj.CaseNumber || obj.MissionType) {
+                                obj._fileName = file.name;
+                                all.push(obj);
+                            }
+                        });
+                    } catch (err) {}
+                }
+                el('kpiSourceSub').textContent = 'Loaded from ' + files.length + ' .csv file(s)';
+                mergeRecordsFromFiles(all);
+                showToast('Loaded ' + files.length + ' file(s)');
+            });
+
+            el('searchInput').addEventListener('input', renderDashboard);
+            document.querySelectorAll('.filter-pill').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    activeFilter = btn.getAttribute('data-filter') || 'ALL';
+                    document.querySelectorAll('.filter-pill').forEach((b) => b.classList.toggle('active', b === btn));
+                    renderDashboard();
+                });
+            });
+
+            el('recordsTbody').addEventListener('click', (e) => {
+                const tr = e.target.closest('tr[data-rec-idx]');
+                if (!tr) return;
+                const idx = Number(tr.getAttribute('data-rec-idx'));
+                const r = records[idx];
+                if (!r) return;
+                selectedRecordIdx = idx;
+                el('detailModalTitle').textContent = 'Case ' + (r.CaseNumber || '') + ' (' + (r.CrewInitials || '') + ')';
+                el('detailModalBody').innerHTML = CSV_HEADERS.map((h) =>
+                    '<div class="kv' + (['FirstVitals', 'LastVitals', 'ClinicalSummary', 'Assessments', 'Injuries', 'Medications', 'BlsSummary'].includes(h) ? ' full' : '') + '">' +
+                        '<span class="kv-k">' + escapeHtml(h) + '</span>' +
+                        '<div class="kv-v">' + escapeHtml(r[h] || '—') + '</div>' +
+                    '</div>'
+                ).join('');
+                el('detailModal').classList.remove('hidden');
+            });
+
+            el('btnCloseDetail').addEventListener('click', () => el('detailModal').classList.add('hidden'));
+            el('detailModal').addEventListener('click', (e) => {
+                if (e.target === el('detailModal')) el('detailModal').classList.add('hidden');
+            });
+            el('btnDetailCopyTsv').addEventListener('click', () => {
+                const r = records[selectedRecordIdx];
+                if (!r || !navigator.clipboard) return;
+                navigator.clipboard.writeText(rowToTsv(r)).then(() => showToast('Excel TSV row copied'));
+            });
+            el('btnDetailDelete').addEventListener('click', async () => {
+                const r = records[selectedRecordIdx];
+                if (!r) return;
+                if (!window.confirm('Delete case ' + (r.CaseNumber || '') + '?')) return;
+                if (dirHandle && r._fileName) {
+                    try { await dirHandle.removeEntry(r._fileName); } catch (e) {}
+                }
+                records.splice(selectedRecordIdx, 1);
+                el('detailModal').classList.add('hidden');
+                renderDashboard();
+                showToast('Record deleted');
+            });
+
+            el('btnExportAllCsv').addEventListener('click', () => {
+                if (records.length === 0) return;
+                const d = new Date();
+                const pad = (n) => (n < 10 ? '0' : '') + n;
+                const stamp = d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes());
+                const fname = 'GFS_Master_Clinical_Log_' + stamp + '.csv';
+                triggerCsvDownload(rowsToCsv(records), fname);
+                showToast('Exported ' + records.length + ' cases to ' + fname);
+            });
+
+            renderDashboard();
+        })();
+    </script>
+</body>
+</html>
