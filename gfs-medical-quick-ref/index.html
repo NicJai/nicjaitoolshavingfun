@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GFS Medical Quick Reference</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#home" id="brandLink" aria-label="GFS Medical Quick Reference Home">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">GFS Medical Quick Reference</span>
+      </a>
+
+      <div class="topbar-actions">
+        <div class="search-box" role="search">
+          <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="Search guidelines, kits, MM notices, SAR cases... ( / )"
+            autocomplete="off"
+            aria-label="Search quick reference"
+          >
+          <button type="button" id="clearSearchBtn" class="clear-btn hidden" aria-label="Clear search">&times;</button>
+        </div>
+
+        <button type="button" id="themeToggleBtn" class="icon-btn" title="Toggle Light / Dark Theme" aria-label="Toggle Light or Dark Theme">
+          <svg id="themeIconSun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- HOME VIEW: 2x2 Big Color-Blocked Notion Gallery -->
+    <section id="homeView" class="home-view" aria-label="Main Categories">
+      <div class="hero-block">
+        <h1 class="hero-title">GFS Medical Quick Reference</h1>
+        <p class="hero-sub">Medical Quick Reference · ACMO Clinical Guidelines, Equipment &amp; SAR Cases</p>
+      </div>
+
+      <div class="main-gallery" id="mainGallery">
+        <button type="button" class="hero-tile tile-clinical" data-route="clinical-guideline">
+          <div class="tile-meta">
+            <span class="tile-pill" id="countClinical">4 Docs</span>
+          </div>
+          <div class="tile-label">CLINICAL<br>GUIDELINE</div>
+          <div class="tile-hint">ACMO Guidelines · Drugs (7C) · IV Fluid</div>
+        </button>
+
+        <button type="button" class="hero-tile tile-equipment" data-route="equipment">
+          <div class="tile-meta">
+            <span class="tile-pill" id="countEquipment">20 Docs</span>
+          </div>
+          <div class="tile-label">EQUIPMENT</div>
+          <div class="tile-hint">Kit Checklists · Notices &amp; User Guides</div>
+        </button>
+
+        <button type="button" class="hero-tile tile-sar" data-route="sar-cases">
+          <div class="tile-meta">
+            <span class="tile-pill" id="countSar">10 Cases</span>
+          </div>
+          <div class="tile-label">SAR CASE<br>STUDIES</div>
+          <div class="tile-hint">SAR Medical Cases 1 – 10</div>
+        </button>
+
+        <button type="button" class="hero-tile tile-record" id="clinicalRecordTile">
+          <div class="tile-meta">
+            <span class="tile-pill" id="recordStatusPill">External App ↗</span>
+          </div>
+          <div class="tile-label">CLINICAL<br>RECORD</div>
+          <div class="tile-hint" id="recordTileHint">Jump to GFS Clinical Record</div>
+        </button>
+      </div>
+    </section>
+
+    <!-- SECTION A: CLINICAL GUIDELINE -->
+    <section id="clinicalView" class="section-view hidden" aria-label="Clinical Guideline">
+      <div class="section-topbar">
+        <button type="button" class="back-btn" data-route="home">&larr; Home</button>
+        <div>
+          <h2 class="section-title">Clinical Guideline</h2>
+          <p class="section-desc">ACMO Clinical Guidelines, Drug Uses (7C) &amp; IV Fluid Therapy</p>
+        </div>
+      </div>
+      <div id="clinicalGrid" class="doc-grid"></div>
+    </section>
+
+    <!-- SECTION B: EQUIPMENT -->
+    <section id="equipmentView" class="section-view hidden" aria-label="Equipment">
+      <div class="section-topbar">
+        <button type="button" class="back-btn" data-route="home">&larr; Home</button>
+        <div>
+          <h2 class="section-title">Equipment</h2>
+          <p class="section-desc">Kit Checklists, Medical Equipment Notices &amp; User Guides</p>
+        </div>
+      </div>
+
+      <div class="subsection">
+        <div class="subsection-head">
+          <h3>Equipment Checklist</h3>
+          <span class="subsection-sub">Tap a kit card to view inventory checklist</span>
+        </div>
+        <div id="checklistGrid" class="checklist-grid"></div>
+      </div>
+
+      <div class="subsection">
+        <div class="subsection-head-row">
+          <div>
+            <h3>Equipment Notices &amp; User Guides</h3>
+            <span class="subsection-sub">Active MM equipment notices and manufacturer guides</span>
+          </div>
+          <div class="filter-chips" id="eqFilterChips">
+            <button type="button" class="chip active" data-eq-filter="all">All</button>
+            <button type="button" class="chip" data-eq-filter="notice">MM Notices</button>
+            <button type="button" class="chip" data-eq-filter="guide">User Guides</button>
+          </div>
+        </div>
+        <div id="equipmentGrid" class="doc-grid"></div>
+      </div>
+    </section>
+
+    <!-- SECTION C: SAR CASE STUDIES -->
+    <section id="sarView" class="section-view hidden" aria-label="SAR Case Studies">
+      <div class="section-topbar">
+        <button type="button" class="back-btn" data-route="home">&larr; Home</button>
+        <div>
+          <h2 class="section-title">SAR Case Studies</h2>
+          <p class="section-desc">Operational search &amp; rescue medical case studies (Cases 1 – 10)</p>
+        </div>
+      </div>
+      <div id="sarGrid" class="doc-grid"></div>
+    </section>
+
+    <!-- UNIFIED SEARCH VIEW -->
+    <section id="searchView" class="section-view hidden" aria-label="Search Results">
+      <div class="section-topbar">
+        <button type="button" class="back-btn" id="searchBackBtn">&larr; Home</button>
+        <div>
+          <h2 class="section-title" id="searchTitle">Search Results</h2>
+          <p class="section-desc" id="searchSub"></p>
+        </div>
+      </div>
+      <div id="searchGrid" class="doc-grid"></div>
+    </section>
+  </main>
+
+  <!-- Document Preview Modal -->
+  <div id="previewModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-badges" id="modalBadges"></div>
+          <h3 id="modalTitle">Preview</h3>
+        </div>
+        <div class="modal-controls">
+          <div id="modalPartSwitcher" class="part-switcher hidden"></div>
+          <a id="modalNewTab" class="modal-btn" target="_blank" rel="noopener">Open Tab</a>
+          <a id="modalDownload" class="modal-btn modal-btn-accent" download>Download</a>
+          <button type="button" id="modalCloseBtn" class="modal-close" aria-label="Close">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <iframe id="previewFrame" title="Document Preview"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clinical Record Link Setup Modal (used when config.js URL is empty) -->
+  <div id="recordModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle">
+    <div class="modal-backdrop" id="recordBackdrop"></div>
+    <div class="modal-card">
+      <div class="modal-card-head">
+        <h3 id="recordModalTitle">GFS Clinical Record Link</h3>
+        <button type="button" id="recordCloseBtn" class="modal-close" aria-label="Close">&times;</button>
+      </div>
+      <p class="modal-card-text">
+        Paste the URL of your <strong>GFS Clinical Record</strong> project below to test instant jump in this browser.
+        To make it permanent on GitHub Pages for all colleagues, paste the same URL into <code>config.js</code>.
+      </p>
+      <form id="recordForm" class="record-form">
+        <input
+          type="url"
+          id="recordUrlInput"
+          placeholder="https://your-username.github.io/gfs-clinical-record/"
+          required
+        >
+        <div class="record-form-actions">
+          <button type="button" id="recordClearBtn" class="modal-btn">Clear Saved</button>
+          <button type="submit" class="modal-btn modal-btn-accent">Save &amp; Jump &rarr;</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <span>GFS Medical Quick Reference · GitHub Pages Draft · <a href="admin.html" style="color:inherit;text-decoration:underline">Edit Content (Admin)</a></span>
+    <span id="footerInfo"></span>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
