@@ -117,6 +117,11 @@ html, body {
   border-color: var(--accent);
 }
 
+.search-box input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .clear-btn {
   position: absolute;
   right: 7px;
@@ -412,11 +417,11 @@ html, body {
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(2px);
 }
 
 .modal-panel {
   position: relative;
+  z-index: 1;
   width: min(1060px, 100%);
   height: min(90vh, 900px);
   background: var(--surface);
@@ -513,6 +518,7 @@ html, body {
 
 .modal-body {
   flex: 1;
+  min-height: 0;
   background: #111;
 }
 
