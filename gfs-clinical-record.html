@@ -11,8 +11,8 @@
     <link rel="manifest" href="./gfs-clinical-manifest.json">
     <link rel="apple-touch-icon" href="./gfs-clinical-assets/icon.svg">
     <title>GFS Clinical Record</title>
-    <link rel="stylesheet" href="./gfs-clinical-assets/css/main.css?v=31">
-    <link rel="stylesheet" href="./gfs-clinical-assets/css/arrest-mode.css?v=31">
+    <link rel="stylesheet" href="./gfs-clinical-assets/css/main.css?v=32">
+    <link rel="stylesheet" href="./gfs-clinical-assets/css/arrest-mode.css?v=32">
 </head>
 <body>
     <div id="appRoot" class="app-shell">
@@ -963,10 +963,19 @@
                                 </div>
                             </div>
                             <div id="aeHospitalGroup" class="hidden">
-                                <label class="field-label" style="margin-top: 6px; color: #67e8f9;">A&amp;E Hospital</label>
-                                <div class="grid-2">
-                                    <button type="button" id="btnAeTmh" data-action="set-ae-hospital" data-val="TMH" class="choice-btn">TMH</button>
-                                    <button type="button" id="btnAePyneh" data-action="set-ae-hospital" data-val="PYNEH" class="choice-btn">PYNEH</button>
+                                <label id="aeHospitalLabel" class="field-label" style="margin-top: 6px; color: #67e8f9;">A&amp;E Hospital</label>
+                                <div class="grid-4">
+                                    <button type="button" data-action="set-ae-hospital" data-val="PYNEH" class="choice-btn">PYNEH</button>
+                                    <button type="button" data-action="set-ae-hospital" data-val="TMH" class="choice-btn">TMH</button>
+                                    <button type="button" data-action="set-ae-hospital" data-val="QMH" class="choice-btn">QMH</button>
+                                    <button type="button" data-action="set-ae-hospital" data-val="QEH" class="choice-btn">QEH</button>
+                                    <button type="button" data-action="set-ae-hospital" data-val="PMH" class="choice-btn">PMH</button>
+                                    <button type="button" data-action="set-ae-hospital" data-val="PWH" class="choice-btn">PWH</button>
+                                    <button type="button" data-action="set-ae-hospital" data-val="NDH" class="choice-btn">NDH</button>
+                                    <button type="button" data-action="select-others-hospital" class="choice-btn">Others</button>
+                                </div>
+                                <div id="handoverHospitalOtherWrapper" class="hidden" style="margin-top: 6px;">
+                                    <input type="text" id="handoverHospitalOtherInput" data-meta-input="true" placeholder="Enter hospital name..." class="text-input">
                                 </div>
                             </div>
                         </div>
@@ -1410,8 +1419,8 @@
         </div>
     </div>
 
-    <script src="./gfs-clinical-assets/vendor/qrcode.min.js?v=31"></script>
-    <script src="./gfs-clinical-assets/js/app.js?v=31"></script>
-    <script src="./gfs-clinical-assets/js/arrest-mode.js?v=31"></script>
+    <script src="./gfs-clinical-assets/vendor/qrcode.min.js?v=32"></script>
+    <script src="./gfs-clinical-assets/js/app.js?v=32"></script>
+    <script src="./gfs-clinical-assets/js/arrest-mode.js?v=32"></script>
 </body>
 </html>
