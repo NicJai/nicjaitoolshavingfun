@@ -1545,8 +1545,13 @@
       const allNonExpired = seriesCNotams.filter(n => getNotamStatus(n).code !== 'expired');
       const liveCount = allNonExpired.filter(n => getNotamStatus(n).code === 'live').length;
       const activeTodayCount = seriesCNotams.filter(isNotamActiveToday).length;
-      const totalActivePool = seriesCNotams.filter(n => getNotamStatus(n).code !== 'expired' || isNotamActiveToday(n)).length;
-      const ratioText = `(${liveCount} live · ${activeTodayCount}/${totalActivePool})`;
+      const activeTmrCount = seriesCNotams.filter(isNotamActiveTmr).length;
+      const totalActivePool = seriesCNotams.filter(n => getNotamStatus(n).code !== 'expired' || isNotamActiveToday(n) || isNotamActiveTmr(n)).length;
+      const ratioText = scopeFilter === 'tmr'
+        ? `(${activeTmrCount} tmr / ${totalActivePool})`
+        : scopeFilter === 'compare'
+          ? `(${activeTodayCount} today · ${activeTmrCount} tmr)`
+          : `(${liveCount} live · ${activeTodayCount}/${totalActivePool})`;
 
       document.getElementById('notamRatio').textContent = ratioText;
       document.getElementById('mobileBadgeCount').textContent = ratioText;
