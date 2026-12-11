@@ -1126,8 +1126,12 @@
                 const blsList = records.filter((r) => Boolean(r.BlsSummary));
                 const roscCount = blsList.filter((r) => /ROSC/i.test(r.BlsSummary)).length;
 
-                const respNums = records.map((r) => Number(r.ResponseMins)).filter((n) => !isNaN(n) && r.ResponseMins !== '' && r.ResponseMins != null);
-                const sceneNums = records.map((r) => Number(r.OnSceneMins)).filter((n) => !isNaN(n) && r.OnSceneMins !== '' && r.OnSceneMins != null);
+                const respNums = records
+                    .filter((r) => r.ResponseMins !== '' && r.ResponseMins != null && !isNaN(Number(r.ResponseMins)))
+                    .map((r) => Number(r.ResponseMins));
+                const sceneNums = records
+                    .filter((r) => r.OnSceneMins !== '' && r.OnSceneMins != null && !isNaN(Number(r.OnSceneMins)))
+                    .map((r) => Number(r.OnSceneMins));
                 const avg = (arr) => arr.length ? (arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1) + ' min' : '—';
 
                 el('kpiTotal').textContent = String(total);
