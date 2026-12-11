@@ -48,14 +48,12 @@ git push -u origin main
 
 ---
 
-## 3. Editing Content Directly in Your Browser (`admin.html`)
+## 3. Updating Files Later
 
-You do **not** need code or an assistant to update the portal later. Once published on GitHub Pages, open:
-
-`https://<your-username>.github.io/<your-repo>/admin.html` (or click **Edit Content (Admin)** in the footer).
-
-1. On GitHub, create a **Fine-Grained Personal Access Token** restricted **only** to this repository with **Contents: Read and write**.
-2. Paste your token into `admin.html` (stored locally in your browser only — never pushed to GitHub).
-3. Add/edit/reorder/delete cards, upload new PDFs, or update the **GFS Clinical Record** URL, then click **Publish to GitHub**. GitHub Pages updates automatically in ~1 minute.
-
-*(Alternatively, for local/offline edits, run `python3 gfs-medical-quick-ref/scripts/build_site.py` after updating files.)*
+1. Place new or updated PDFs into `Medical Guidelines/` or `Equipment Related/`.
+2. Update `scripts/build_site.py` if adding a new entry (e.g., once a standalone Drug Kit checklist PDF is ready).
+3. Rebuild:
+   ```bash
+   python3 gfs-medical-quick-ref/scripts/build_site.py
+   ```
+4. Sync `gfs-medical-quick-ref/` to your GitHub repository and push.
