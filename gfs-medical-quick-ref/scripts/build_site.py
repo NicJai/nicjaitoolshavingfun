@@ -70,16 +70,6 @@ CLINICAL_GUIDELINES: list[dict[str, Any]] = [
 
 EQUIPMENT_CHECKLISTS: list[dict[str, Any]] = [
     {
-        "id": "chk-jump-kit",
-        "src": "Equipment Related/Medical Kit Inventories/Jump Kit EQ list.pdf",
-        "dstName": "Jump Kit EQ list.pdf",
-        "title": "Jump Kit",
-        "subtitle": "Primary rapid-response medical bag compartment inventory",
-        "kitIcon": "jump-kit",
-        "pendingChecklist": False,
-        "tags": ["Checklist", "Jump Kit", "Inventory", "Bag"],
-    },
-    {
         "id": "chk-mrb",
         "src": "Equipment Related/Medical Kit Inventories/MRB List.pdf",
         "dstName": "MRB List.pdf",
@@ -90,24 +80,24 @@ EQUIPMENT_CHECKLISTS: list[dict[str, Any]] = [
         "tags": ["Checklist", "MRB", "Medical Response Bag", "Inventory"],
     },
     {
+        "id": "chk-jump-kit",
+        "src": "Equipment Related/Medical Kit Inventories/Jump Kit EQ list.pdf",
+        "dstName": "Jump Kit EQ list.pdf",
+        "title": "JUMP KIT",
+        "subtitle": "Primary rapid-response medical bag compartment inventory",
+        "kitIcon": "jump-kit",
+        "pendingChecklist": False,
+        "tags": ["Checklist", "Jump Kit", "Inventory", "Bag"],
+    },
+    {
         "id": "chk-trauma-kit",
         "src": "Equipment Related/Medical Kit Inventories/Trauma Kit  list.pdf",
         "dstName": "Trauma Kit list.pdf",
-        "title": "Trauma Kit",
+        "title": "TRAUMA",
         "subtitle": "Haemorrhage, airway, chest & trauma dressing kit inventory",
         "kitIcon": "trauma-kit",
         "pendingChecklist": False,
         "tags": ["Checklist", "Trauma Kit", "Inventory", "Trauma"],
-    },
-    {
-        "id": "chk-drug-kit",
-        "src": "Medical Guidelines/Core Clinical Guidelines & Protocols/Drug reference for ACMO (with 7C procedures).pdf",
-        "dstName": "Drug Kit - Drug Reference 7C.pdf",
-        "title": "Drug Kit",
-        "subtitle": "Drug Kit checklist PDF pending — opens Drug Reference & 7C guide",
-        "kitIcon": "drug-kit",
-        "pendingChecklist": True,
-        "tags": ["Checklist", "Drug Kit", "7C", "Medication"],
     },
 ]
 

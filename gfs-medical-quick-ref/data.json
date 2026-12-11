@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11 16:10",
+  "generatedAt": "2026-12-11 16:41",
   "clinicalGuidelines": [
     {
       "id": "cg-acmo-guidelines",
@@ -71,23 +71,6 @@
   ],
   "equipmentChecklists": [
     {
-      "id": "chk-jump-kit",
-      "title": "Jump Kit",
-      "subtitle": "Primary rapid-response medical bag compartment inventory",
-      "kitIcon": "jump-kit",
-      "pendingChecklist": false,
-      "tags": [
-        "Checklist",
-        "Jump Kit",
-        "Inventory",
-        "Bag"
-      ],
-      "format": "PDF",
-      "sizeBytes": 202651,
-      "sizeLabel": "198 KB",
-      "filePath": "docs/equipment/checklists/Jump Kit EQ list.pdf"
-    },
-    {
       "id": "chk-mrb",
       "title": "MRB",
       "subtitle": "Medical Response Bag (MRB) full equipment checklist",
@@ -105,8 +88,25 @@
       "filePath": "docs/equipment/checklists/MRB List.pdf"
     },
     {
+      "id": "chk-jump-kit",
+      "title": "JUMP KIT",
+      "subtitle": "Primary rapid-response medical bag compartment inventory",
+      "kitIcon": "jump-kit",
+      "pendingChecklist": false,
+      "tags": [
+        "Checklist",
+        "Jump Kit",
+        "Inventory",
+        "Bag"
+      ],
+      "format": "PDF",
+      "sizeBytes": 202651,
+      "sizeLabel": "198 KB",
+      "filePath": "docs/equipment/checklists/Jump Kit EQ list.pdf"
+    },
+    {
       "id": "chk-trauma-kit",
-      "title": "Trauma Kit",
+      "title": "TRAUMA",
       "subtitle": "Haemorrhage, airway, chest & trauma dressing kit inventory",
       "kitIcon": "trauma-kit",
       "pendingChecklist": false,
@@ -120,23 +120,6 @@
       "sizeBytes": 208122,
       "sizeLabel": "203 KB",
       "filePath": "docs/equipment/checklists/Trauma Kit list.pdf"
-    },
-    {
-      "id": "chk-drug-kit",
-      "title": "Drug Kit",
-      "subtitle": "Drug Kit checklist PDF pending — opens Drug Reference & 7C guide",
-      "kitIcon": "drug-kit",
-      "pendingChecklist": true,
-      "tags": [
-        "Checklist",
-        "Drug Kit",
-        "7C",
-        "Medication"
-      ],
-      "format": "PDF",
-      "sizeBytes": 390310,
-      "sizeLabel": "381 KB",
-      "filePath": "docs/equipment/checklists/Drug Kit - Drug Reference 7C.pdf"
     }
   ],
   "equipmentGuides": [
