@@ -80,6 +80,11 @@
             border-color: #34d399;
             color: #a7f3d0;
         }
+        .folder-btn.pending {
+            background: rgba(217, 119, 6, 0.25);
+            border-color: #fbbf24;
+            color: #fde68a;
+        }
 
         .container {
             max-width: 980px;
@@ -487,11 +492,58 @@
 
             let currentDecoded = null;
             let dirHandle = null;
+            let dirPermGranted = false;
             let camStream = null;
             let camRafId = null;
             let toastTimer = null;
             let selectedBase = '';
             let respondingCrewList = [];
+
+            const IDB_NAME = 'gfs_clinical_fs_handles_v1';
+            const IDB_STORE = 'handles';
+            const IDB_KEY = 'company_dir';
+
+            function openHandleDb() {
+                return new Promise((resolve, reject) => {
+                    if (!window.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
+                    const req = window.indexedDB.open(IDB_NAME, 1);
+                    req.onupgradeneeded = () => {
+                        const db = req.result;
+                        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error || new Error('IndexedDB error'));
+                });
+            }
+
+            async function idbSaveHandle(handle) {
+                try {
+                    const db = await openHandleDb();
+                    await new Promise((resolve, reject) => {
+                        const tx = db.transaction(IDB_STORE, 'readwrite');
+                        tx.objectStore(IDB_STORE).put(handle, IDB_KEY);
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = () => reject(tx.error);
+                    });
+                    db.close();
+                } catch (e) {}
+            }
+
+            async function idbLoadHandle() {
+                try {
+                    const db = await openHandleDb();
+                    const res = await new Promise((resolve, reject) => {
+                        const tx = db.transaction(IDB_STORE, 'readonly');
+                        const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+                        req.onsuccess = () => resolve(req.result || null);
+                        req.onerror = () => reject(req.error);
+                    });
+                    db.close();
+                    return res;
+                } catch (e) {
+                    return null;
+                }
+            }
 
             const el = (id) => document.getElementById(id);
 
@@ -767,17 +819,58 @@
                 return fname;
             }
 
+            function updateFolderButtonUi() {
+                const btn = el('btnConnectFolder');
+                if (dirHandle && dirPermGranted) {
+                    btn.textContent = '📂 Folder: ' + dirHandle.name;
+                    btn.className = 'folder-btn connected';
+                    btn.title = 'Click to change company folder';
+                } else if (dirHandle && !dirPermGranted) {
+                    btn.textContent = '🔄 Reconnect: ' + dirHandle.name;
+                    btn.className = 'folder-btn pending';
+                    btn.title = 'Click once to re-authorize saved folder';
+                } else {
+                    btn.textContent = '📂 Connect Company Folder';
+                    btn.className = 'folder-btn';
+                    btn.title = '';
+                }
+            }
+
+            async function restoreSavedFolder() {
+                const saved = await idbLoadHandle();
+                if (!saved) return;
+                dirHandle = saved;
+                try {
+                    const perm = await saved.queryPermission({ mode: 'readwrite' });
+                    dirPermGranted = (perm === 'granted');
+                } catch (e) {
+                    dirPermGranted = false;
+                }
+                updateFolderButtonUi();
+            }
+
             async function connectCompanyFolder() {
                 if (typeof window.showDirectoryPicker !== 'function') {
                     showToast('Direct folder access requires Chrome or Edge on desktop', true);
                     return;
                 }
+                if (dirHandle && !dirPermGranted) {
+                    try {
+                        const p = await dirHandle.requestPermission({ mode: 'readwrite' });
+                        if (p === 'granted') {
+                            dirPermGranted = true;
+                            updateFolderButtonUi();
+                            showToast('Reconnected to folder "' + dirHandle.name + '"');
+                            return;
+                        }
+                    } catch (e) {}
+                }
                 try {
                     const picked = await window.showDirectoryPicker({ mode: 'readwrite' });
                     dirHandle = picked;
-                    const btn = el('btnConnectFolder');
-                    btn.textContent = '📂 Folder: ' + picked.name;
-                    btn.classList.add('connected');
+                    dirPermGranted = true;
+                    await idbSaveHandle(picked);
+                    updateFolderButtonUi();
                     showToast('Connected to folder "' + picked.name + '"');
                 } catch (err) {
                     if (err && err.name !== 'AbortError') {
@@ -919,6 +1012,15 @@
                     const row = buildFlatRow();
                     const fname = 'GFS_' + safeFilenamePart(row.CaseNumber) + '_' + (row.MissionDate || 'date') + '.csv';
                     if (dirHandle) {
+                        let perm = await dirHandle.queryPermission({ mode: 'readwrite' });
+                        if (perm !== 'granted') {
+                            perm = await dirHandle.requestPermission({ mode: 'readwrite' });
+                        }
+                        if (perm !== 'granted') {
+                            throw new Error('Please allow folder access to save into "' + dirHandle.name + '"');
+                        }
+                        dirPermGranted = true;
+                        updateFolderButtonUi();
                         await writeRowToConnectedFolder(row);
                     } else {
                         triggerCsvDownload(rowsToCsv([row]), fname);
@@ -961,6 +1063,8 @@
                     showToast(err.message, true);
                 }
             });
+
+            restoreSavedFolder();
         })();
     </script>
 </body>
