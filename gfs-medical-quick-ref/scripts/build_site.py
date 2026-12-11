@@ -57,15 +57,6 @@ CLINICAL_GUIDELINES: list[dict[str, Any]] = [
         "subtitle": "Official Notice to ACMOs on IV access indications, fluid resuscitation & monitoring",
         "tags": ["IV Fluid", "Cannulation", "Normal Saline", "Shock", "MM54"],
     },
-    {
-        "id": "cg-iv-impl",
-        "src": "Medical Guidelines/Core Clinical Guidelines & Protocols/Implementation Plan -- Intravenous Protocol for Qualified ACMO.pdf",
-        "dstName": "Implementation Plan - Intravenous Protocol for Qualified ACMO.pdf",
-        "title": "IV Protocol Implementation Plan",
-        "badge": "IV PROTOCOL",
-        "subtitle": "Operational framework and qualification guidance for ACMO IV therapy",
-        "tags": ["IV Fluid", "Implementation", "Protocol", "ACMO"],
-    },
 ]
 
 EQUIPMENT_CHECKLISTS: list[dict[str, Any]] = [
@@ -93,7 +84,7 @@ EQUIPMENT_CHECKLISTS: list[dict[str, Any]] = [
         "id": "chk-trauma-kit",
         "src": "Equipment Related/Medical Kit Inventories/Trauma Kit  list.pdf",
         "dstName": "Trauma Kit list.pdf",
-        "title": "TRAUMA",
+        "title": "TRAUMA KIT",
         "subtitle": "Haemorrhage, airway, chest & trauma dressing kit inventory",
         "kitIcon": "trauma-kit",
         "pendingChecklist": False,
@@ -102,17 +93,6 @@ EQUIPMENT_CHECKLISTS: list[dict[str, Any]] = [
 ]
 
 EQUIPMENT_GUIDES: list[dict[str, Any]] = [
-    {
-        "id": "eq-mm67",
-        "src": "Equipment Related/Medical Equipment Notices & Guides/MM67 Notice to ACMOs-CPR Stat-padz® (Draft).docx",
-        "dstName": "MM67 Notice to ACMOs-CPR Stat-padz (Draft).html",
-        "code": "MM67",
-        "kind": "notice",
-        "status": "draft",
-        "title": "ZOLL CPR Stat-padz® Electrodes (Draft)",
-        "summary": "Multi-function defibrillation pads with Real CPR Help® sensor for ZOLL X Series.",
-        "tags": ["MM67", "ZOLL", "Stat-padz", "AED", "Defibrillator", "Draft"],
-    },
     {
         "id": "eq-mm64",
         "src": "Equipment Related/Medical Equipment Notices & Guides/MM64 Notice to ACMOs-Heat Illness Management Kit.pdf",
@@ -202,28 +182,6 @@ EQUIPMENT_GUIDES: list[dict[str, Any]] = [
         "tags": ["MM47", "Stryker", "MX-PRO", "Stretcher"],
     },
     {
-        "id": "eq-mm43",
-        "src": "Equipment Related/Medical Equipment Notices & Guides/MM43 Notice to ACMO - Intubation Pod.pdf",
-        "dstName": "MM43 Notice to ACMO - Intubation Pod.pdf",
-        "code": "MM43",
-        "kind": "notice",
-        "status": "active",
-        "title": "Intubation Pod",
-        "summary": "Inventory layout, equipment checklist, and deployment guide for Intubation Pod.",
-        "tags": ["MM43", "Intubation", "Airway", "Pod"],
-    },
-    {
-        "id": "eq-mm39",
-        "src": "Equipment Related/Medical Equipment Notices & Guides/MM39 Notice to ACMOs-IFAK.docx",
-        "dstName": "MM39 Notice to ACMOs-IFAK.html",
-        "code": "MM39",
-        "kind": "notice",
-        "status": "active",
-        "title": "Individual First Aid Kit (IFAK)",
-        "summary": "Tactical Individual First Aid Kit contents & deployment guideline.",
-        "tags": ["MM39", "IFAK", "Tactical", "Trauma", "WoundStop"],
-    },
-    {
         "id": "eq-info-zoll",
         "src": "Equipment Related/Medical Equipment Notices & Guides/Medical Equipment  Info - Adapter for Zoll defibrillator.pdf",
         "dstName": "Medical Equipment Info - Adapter for Zoll defibrillator.pdf",
@@ -255,17 +213,6 @@ EQUIPMENT_GUIDES: list[dict[str, Any]] = [
         "title": "Suction Easy (Manual Suction)",
         "summary": "Quick-use guide for single-use manual Suction Easy airway pump.",
         "tags": ["Suction Easy", "Manual Suction", "Airway", "User Guide"],
-    },
-    {
-        "id": "eq-info-titan",
-        "src": "Equipment Related/Medical Equipment Notices & Guides/Medical Equipment Info - Titan Stretcher blanket.pdf",
-        "dstName": "Medical Equipment Info - Titan Stretcher blanket.pdf",
-        "code": "INFO",
-        "kind": "guide",
-        "status": "active",
-        "title": "Titan Stretcher Blanket",
-        "summary": "Fitting and thermal protection guide for Titan basket stretcher blanket.",
-        "tags": ["Titan", "Stretcher", "Blanket", "Hypothermia", "User Guide"],
     },
     {
         "id": "eq-info-woundstop",
@@ -766,6 +713,7 @@ def main() -> int:
             "topic": case["topic"],
             "summary": case["summary"],
             "tags": case["tags"],
+            "coverImage": f"assets/sar/case-{case['caseNumber']:02d}.jpg",
             "sizeLabel": format_size(total_size),
             "parts": parts_out,
         })

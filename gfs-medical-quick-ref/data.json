@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11 16:41",
+  "generatedAt": "2026-12-11 17:05",
   "clinicalGuidelines": [
     {
       "id": "cg-acmo-guidelines",
@@ -51,22 +51,6 @@
       "sizeBytes": 1363849,
       "sizeLabel": "1.3 MB",
       "filePath": "docs/clinical-guideline/MM54 IV Lines and Fluid Therapy.pdf"
-    },
-    {
-      "id": "cg-iv-impl",
-      "title": "IV Protocol Implementation Plan",
-      "badge": "IV PROTOCOL",
-      "subtitle": "Operational framework and qualification guidance for ACMO IV therapy",
-      "tags": [
-        "IV Fluid",
-        "Implementation",
-        "Protocol",
-        "ACMO"
-      ],
-      "format": "PDF",
-      "sizeBytes": 137548,
-      "sizeLabel": "134 KB",
-      "filePath": "docs/clinical-guideline/Implementation Plan - Intravenous Protocol for Qualified ACMO.pdf"
     }
   ],
   "equipmentChecklists": [
@@ -106,7 +90,7 @@
     },
     {
       "id": "chk-trauma-kit",
-      "title": "TRAUMA",
+      "title": "TRAUMA KIT",
       "subtitle": "Haemorrhage, airway, chest & trauma dressing kit inventory",
       "kitIcon": "trauma-kit",
       "pendingChecklist": false,
@@ -123,26 +107,6 @@
     }
   ],
   "equipmentGuides": [
-    {
-      "id": "eq-mm67",
-      "code": "MM67",
-      "kind": "notice",
-      "status": "draft",
-      "title": "ZOLL CPR Stat-padz® Electrodes (Draft)",
-      "summary": "Multi-function defibrillation pads with Real CPR Help® sensor for ZOLL X Series.",
-      "tags": [
-        "MM67",
-        "ZOLL",
-        "Stat-padz",
-        "AED",
-        "Defibrillator",
-        "Draft"
-      ],
-      "format": "GUIDE",
-      "sizeBytes": 16022,
-      "sizeLabel": "16 KB",
-      "filePath": "docs/equipment/guides/MM67 Notice to ACMOs-CPR Stat-padz (Draft).html"
-    },
     {
       "id": "eq-mm64",
       "code": "MM64",
@@ -293,43 +257,6 @@
       "filePath": "docs/equipment/guides/MM47 Notice to ACMOs - Stryker MX-PRO Ambulance Stretcher.pdf"
     },
     {
-      "id": "eq-mm43",
-      "code": "MM43",
-      "kind": "notice",
-      "status": "active",
-      "title": "Intubation Pod",
-      "summary": "Inventory layout, equipment checklist, and deployment guide for Intubation Pod.",
-      "tags": [
-        "MM43",
-        "Intubation",
-        "Airway",
-        "Pod"
-      ],
-      "format": "PDF",
-      "sizeBytes": 1809569,
-      "sizeLabel": "1.7 MB",
-      "filePath": "docs/equipment/guides/MM43 Notice to ACMO - Intubation Pod.pdf"
-    },
-    {
-      "id": "eq-mm39",
-      "code": "MM39",
-      "kind": "notice",
-      "status": "active",
-      "title": "Individual First Aid Kit (IFAK)",
-      "summary": "Tactical Individual First Aid Kit contents & deployment guideline.",
-      "tags": [
-        "MM39",
-        "IFAK",
-        "Tactical",
-        "Trauma",
-        "WoundStop"
-      ],
-      "format": "GUIDE",
-      "sizeBytes": 9693,
-      "sizeLabel": "9 KB",
-      "filePath": "docs/equipment/guides/MM39 Notice to ACMOs-IFAK.html"
-    },
-    {
       "id": "eq-info-zoll",
       "code": "INFO",
       "kind": "guide",
@@ -384,25 +311,6 @@
       "filePath": "docs/equipment/guides/Medical Equipment Info - Suction Easy.pdf"
     },
     {
-      "id": "eq-info-titan",
-      "code": "INFO",
-      "kind": "guide",
-      "status": "active",
-      "title": "Titan Stretcher Blanket",
-      "summary": "Fitting and thermal protection guide for Titan basket stretcher blanket.",
-      "tags": [
-        "Titan",
-        "Stretcher",
-        "Blanket",
-        "Hypothermia",
-        "User Guide"
-      ],
-      "format": "PDF",
-      "sizeBytes": 316974,
-      "sizeLabel": "310 KB",
-      "filePath": "docs/equipment/guides/Medical Equipment Info - Titan Stretcher blanket.pdf"
-    },
-    {
       "id": "eq-info-woundstop",
       "code": "INFO",
       "kind": "guide",
@@ -435,6 +343,7 @@
         "Submersion",
         "Resuscitation"
       ],
+      "coverImage": "assets/sar/case-01.jpg",
       "sizeLabel": "645 KB",
       "parts": [
         {
@@ -460,6 +369,7 @@
         "Trauma",
         "Splint"
       ],
+      "coverImage": "assets/sar/case-02.jpg",
       "sizeLabel": "766 KB",
       "parts": [
         {
@@ -485,6 +395,7 @@
         "Tourniquet",
         "Trauma"
       ],
+      "coverImage": "assets/sar/case-03.jpg",
       "sizeLabel": "940 KB",
       "parts": [
         {
@@ -509,6 +420,7 @@
         "Chest",
         "Trauma"
       ],
+      "coverImage": "assets/sar/case-04.jpg",
       "sizeLabel": "1.9 MB",
       "parts": [
         {
@@ -541,6 +453,7 @@
         "TBSA",
         "Airway"
       ],
+      "coverImage": "assets/sar/case-05.jpg",
       "sizeLabel": "2.4 MB",
       "parts": [
         {
@@ -582,6 +495,7 @@
         "Neuro",
         "Immobilisation"
       ],
+      "coverImage": "assets/sar/case-06.jpg",
       "sizeLabel": "3.7 MB",
       "parts": [
         {
@@ -614,6 +528,7 @@
         "Mountain Rescue",
         "Trauma"
       ],
+      "coverImage": "assets/sar/case-07.jpg",
       "sizeLabel": "1.4 MB",
       "parts": [
         {
@@ -638,6 +553,7 @@
         "Debrief",
         "2025"
       ],
+      "coverImage": "assets/sar/case-08.jpg",
       "sizeLabel": "4.5 MB",
       "parts": [
         {
@@ -670,6 +586,7 @@
         "Cardiac",
         "Arrhythmia"
       ],
+      "coverImage": "assets/sar/case-09.jpg",
       "sizeLabel": "1.2 MB",
       "parts": [
         {
@@ -702,6 +619,7 @@
         "Human Factors",
         "2025"
       ],
+      "coverImage": "assets/sar/case-10.jpg",
       "sizeLabel": "921 KB",
       "parts": [
         {

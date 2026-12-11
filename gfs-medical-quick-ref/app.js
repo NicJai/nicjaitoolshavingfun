@@ -161,10 +161,16 @@
                 )
                 .join("")}</div>`
             : "";
+        const cover = c.coverImage
+          ? `<div class="sar-cover"><img src="${esc(c.coverImage)}" alt="" loading="lazy"></div>`
+          : "";
         return `
-        <article class="doc-card" data-sar-id="${esc(c.id)}" data-part-idx="0">
-          <h3 class="doc-title">Case ${c.caseNumber}: ${esc(c.title)}</h3>
-          ${multiButtons}
+        <article class="doc-card sar-card" data-sar-id="${esc(c.id)}" data-part-idx="0">
+          ${cover}
+          <div class="sar-card-body">
+            <h3 class="doc-title">Case ${c.caseNumber}: ${esc(c.title)}</h3>
+            ${multiButtons}
+          </div>
         </article>`;
       })
       .join("");

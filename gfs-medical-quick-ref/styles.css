@@ -361,6 +361,38 @@ html, body {
   border-color: var(--border-strong);
 }
 
+.sar-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.sar-cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #1B2430;
+}
+
+.sar-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.25s ease;
+}
+
+.sar-card:hover .sar-cover img {
+  transform: scale(1.03);
+}
+
+.sar-card-body {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  justify-content: space-between;
+}
+
 .doc-title {
   margin: 0;
   font-size: 15.5px;
