@@ -288,8 +288,69 @@
             grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 12px;
         }
+        .span-2 { grid-column: span 2; }
         @media (max-width: 760px) {
             .grid-3 { grid-template-columns: 1fr; }
+            .span-2 { grid-column: auto; }
+        }
+        .seg-group {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .seg-btn {
+            border: 1.5px solid var(--border);
+            border-radius: 9px;
+            padding: 10px 12px;
+            font-size: 0.92rem;
+            font-weight: 800;
+            font-family: var(--sans);
+            background: var(--surface-alt);
+            color: var(--text);
+            cursor: pointer;
+            text-align: center;
+        }
+        .seg-btn:hover { background: #e2e8f0; }
+        .seg-btn.active {
+            background: var(--primary-bright);
+            border-color: var(--primary-bright);
+            color: #ffffff;
+        }
+        .crew-input-row {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+        .crew-input-row input { flex: 1; }
+        .crew-input-row button { flex-shrink: 0; white-space: nowrap; }
+        .chip-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .chip-list:empty { display: none; }
+        .crew-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #e0f2fe;
+            border: 1px solid #7dd3fc;
+            color: #0369a1;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+        .crew-chip button {
+            border: none;
+            background: transparent;
+            color: #0369a1;
+            font-weight: 800;
+            cursor: pointer;
+            padding: 0 2px;
+            line-height: 1;
+            font-size: 0.95rem;
         }
 
         .toast {
@@ -373,6 +434,23 @@
                     <input type="text" id="caseNumber" maxlength="40">
                 </div>
                 <div>
+                    <label>Responding Base</label>
+                    <div class="seg-group" id="respondingBaseGroup" role="group" aria-label="Responding Base">
+                        <button type="button" class="seg-btn" data-base="CLK">CLK</button>
+                        <button type="button" class="seg-btn" data-base="KTD">KTD</button>
+                    </div>
+                </div>
+            </div>
+            <div class="grid-3" style="margin-top: 12px;">
+                <div class="span-2">
+                    <label for="respondingCrewInput">Responding Crew</label>
+                    <div class="crew-input-row">
+                        <input type="text" id="respondingCrewInput" maxlength="80" placeholder="Enter crew name / initials (free text)">
+                        <button type="button" id="btnAddCrew" class="btn btn-outline">+ Add</button>
+                    </div>
+                    <div id="crewChips" class="chip-list"></div>
+                </div>
+                <div>
                     <label for="baseRemarks">Base Remarks (Optional)</label>
                     <select id="baseRemarks">
                         <option value="">— None —</option>
@@ -397,7 +475,8 @@
             'use strict';
 
             const CSV_HEADERS = [
-                'IngestedAt', 'CaseNumber', 'CrewInitials', 'MissionDate', 'MissionType',
+                'IngestedAt', 'CaseNumber', 'CrewInitials', 'RespondingBase', 'RespondingCrew',
+                'MissionDate', 'MissionType',
                 'CategoryOrNature', 'CalloutLocation', 'CalloutTime', 'ContactTime',
                 'OnboardTime', 'HandoverTime', 'ResponseMins', 'OnSceneMins',
                 'Sex', 'Age', 'Allergy', 'ChiefComplaint', 'ClinicalSummary',
@@ -411,6 +490,8 @@
             let camStream = null;
             let camRafId = null;
             let toastTimer = null;
+            let selectedBase = '';
+            let respondingCrewList = [];
 
             const el = (id) => document.getElementById(id);
 
@@ -566,6 +647,36 @@
                 updateActionButtons();
             }
 
+            function renderBaseButtons() {
+                document.querySelectorAll('#respondingBaseGroup .seg-btn').forEach((btn) => {
+                    btn.classList.toggle('active', btn.getAttribute('data-base') === selectedBase);
+                });
+            }
+
+            function renderCrewChips() {
+                el('crewChips').innerHTML = respondingCrewList.map((name, idx) =>
+                    '<span class="crew-chip">' + escapeHtml(name) +
+                    '<button type="button" data-crew-idx="' + idx + '" aria-label="Remove ' + escapeHtml(name) + '">×</button></span>'
+                ).join('');
+            }
+
+            function addRespondingCrew() {
+                const input = el('respondingCrewInput');
+                const val = input.value.trim();
+                if (!val) return;
+                respondingCrewList.push(val);
+                input.value = '';
+                renderCrewChips();
+                input.focus();
+            }
+
+            function getRespondingCrewValue() {
+                const list = respondingCrewList.slice();
+                const pending = el('respondingCrewInput').value.trim();
+                if (pending) list.push(pending);
+                return list.join(', ');
+            }
+
             function updateActionButtons() {
                 const initials = el('crewInitials').value.trim();
                 const caseNo = el('caseNumber').value.trim();
@@ -587,6 +698,8 @@
                     IngestedAt: formatLocalTimestamp(new Date()),
                     CaseNumber: caseNo,
                     CrewInitials: initials,
+                    RespondingBase: selectedBase,
+                    RespondingCrew: getRespondingCrewValue(),
                     MissionDate: d.dt || '',
                     MissionType: d.mt || '',
                     CategoryOrNature: d.cat || '',
@@ -776,6 +889,31 @@
                 el(id).addEventListener('input', updateActionButtons);
             });
 
+            el('respondingBaseGroup').addEventListener('click', (e) => {
+                const btn = e.target.closest('.seg-btn');
+                if (!btn) return;
+                const val = btn.getAttribute('data-base') || '';
+                selectedBase = (selectedBase === val) ? '' : val;
+                renderBaseButtons();
+            });
+
+            el('btnAddCrew').addEventListener('click', addRespondingCrew);
+            el('respondingCrewInput').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addRespondingCrew();
+                }
+            });
+            el('crewChips').addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-crew-idx]');
+                if (!btn) return;
+                const idx = Number(btn.getAttribute('data-crew-idx'));
+                if (!isNaN(idx)) {
+                    respondingCrewList.splice(idx, 1);
+                    renderCrewChips();
+                }
+            });
+
             el('btnSaveCase').addEventListener('click', async () => {
                 try {
                     const row = buildFlatRow();
@@ -791,6 +929,11 @@
                     el('crewInitials').value = '';
                     el('caseNumber').value = '';
                     el('baseRemarks').value = '';
+                    selectedBase = '';
+                    renderBaseButtons();
+                    respondingCrewList = [];
+                    el('respondingCrewInput').value = '';
+                    renderCrewChips();
                     currentDecoded = null;
                     renderDecodedCard(null);
 

@@ -408,7 +408,7 @@
             </div>
             <div class="filter-bar">
                 <div style="flex:1;min-width:220px;max-width:440px;">
-                    <input type="text" id="searchInput" placeholder="Search Case No., Initials, Location, CC, Meds, Handover...">
+                    <input type="text" id="searchInput" placeholder="Search Case No., Initials, Base, Crew, Location, CC, Meds, Handover...">
                 </div>
                 <div class="filter-pills">
                     <button type="button" class="filter-pill active" data-filter="ALL">All</button>
@@ -424,6 +424,7 @@
                             <th>Ingested</th>
                             <th>Case No.</th>
                             <th>Initials</th>
+                            <th>Base</th>
                             <th>Date</th>
                             <th>Mission</th>
                             <th>Location</th>
@@ -460,7 +461,8 @@
             'use strict';
 
             const CSV_HEADERS = [
-                'IngestedAt', 'CaseNumber', 'CrewInitials', 'MissionDate', 'MissionType',
+                'IngestedAt', 'CaseNumber', 'CrewInitials', 'RespondingBase', 'RespondingCrew',
+                'MissionDate', 'MissionType',
                 'CategoryOrNature', 'CalloutLocation', 'CalloutTime', 'ContactTime',
                 'OnboardTime', 'HandoverTime', 'ResponseMins', 'OnSceneMins',
                 'Sex', 'Age', 'Allergy', 'ChiefComplaint', 'ClinicalSummary',
@@ -696,13 +698,13 @@
                     if (activeFilter === 'SAR' && r.MissionType !== 'SAR') return false;
                     if (activeFilter === 'BLS' && !r.BlsSummary) return false;
                     if (!q) return true;
-                    const hay = [r.CaseNumber, r.CrewInitials, r.CalloutLocation, r.ChiefComplaint, r.Medications, r.HandoverTo].join(' ').toLowerCase();
+                    const hay = [r.CaseNumber, r.CrewInitials, r.RespondingBase, r.RespondingCrew, r.CalloutLocation, r.ChiefComplaint, r.Medications, r.HandoverTo].join(' ').toLowerCase();
                     return hay.includes(q);
                 });
 
                 const tbody = el('recordsTbody');
                 if (filtered.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#64748b;font-style:italic;padding:20px;">No records loaded yet. Click "Open Records Folder" or "Load .csv Files" above.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#64748b;font-style:italic;padding:20px;">No records loaded yet. Click "Open Records Folder" or "Load .csv Files" above.</td></tr>';
                     return;
                 }
                 tbody.innerHTML = filtered.map(({ r, idx }) => {
@@ -713,6 +715,7 @@
                         '<td style="font-family:var(--mono);font-size:0.75rem;white-space:nowrap;">' + escapeHtml(formatLocalHHMM(r.IngestedAt)) + '</td>' +
                         '<td style="font-family:var(--mono);font-weight:800;white-space:nowrap;">' + escapeHtml(r.CaseNumber) + '</td>' +
                         '<td style="font-weight:700;">' + escapeHtml(r.CrewInitials) + '</td>' +
+                        '<td style="font-weight:700;white-space:nowrap;">' + escapeHtml(r.RespondingBase || '—') + '</td>' +
                         '<td style="font-family:var(--mono);white-space:nowrap;">' + escapeHtml(r.MissionDate) + '</td>' +
                         '<td style="white-space:nowrap;">' + escapeHtml([r.MissionType, r.CategoryOrNature].filter(Boolean).join(' ')) +
                             (r.BlsSummary ? ' <span class="tag-bls">BLS</span>' : '') + '</td>' +
@@ -788,7 +791,7 @@
                 selectedRecordIdx = idx;
                 el('detailModalTitle').textContent = 'Case ' + (r.CaseNumber || '') + ' (' + (r.CrewInitials || '') + ')';
                 el('detailModalBody').innerHTML = CSV_HEADERS.map((h) =>
-                    '<div class="kv' + (['FirstVitals', 'LastVitals', 'ClinicalSummary', 'Assessments', 'Injuries', 'Medications', 'BlsSummary'].includes(h) ? ' full' : '') + '">' +
+                    '<div class="kv' + (['RespondingCrew', 'FirstVitals', 'LastVitals', 'ClinicalSummary', 'Assessments', 'Injuries', 'Medications', 'BlsSummary'].includes(h) ? ' full' : '') + '">' +
                         '<span class="kv-k">' + escapeHtml(h) + '</span>' +
                         '<div class="kv-v">' + escapeHtml(r[h] || '—') + '</div>' +
                     '</div>'
