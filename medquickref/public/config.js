@@ -2,5 +2,5 @@
 // Paste your "GFS Clinical Record" project URL inside the quotes below before pushing to GitHub Pages.
 // Example: clinicalRecordUrl: "https://your-username.github.io/gfs-clinical-record/"
 window.GFS_CONFIG = {
-  clinicalRecordUrl: "https://nicjaitrial.pages.dev/",
+  clinicalRecordUrl: "https://clinicalrecordtrial.pages.dev/",
 };

@@ -26,4 +26,4 @@
 
 ## 步驟 3：驗證使用
 - 打開 `https://medquickref.pages.dev/`，未輸入密碼前所有網頁同 PDF 都會被擋住並顯示密碼頁。
-- 輸入密碼解鎖後（記住裝置 30 日），即可正常預覽所有 PDF 及跳轉 `https://nicjaitrial.pages.dev/`。
+- 輸入密碼解鎖後（記住裝置 30 日），即可正常預覽所有 PDF 及跳轉 `https://clinicalrecordtrial.pages.dev/`。
