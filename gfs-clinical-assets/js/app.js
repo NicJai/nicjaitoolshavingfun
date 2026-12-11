@@ -41,7 +41,6 @@
         const UNDO_KEY = 'gfs_clinical_record_undo_v2';
         const SCHEMA_VERSION = 2;
         const CASEVAC_PRESETS = ['HK01', 'HK02', 'CC02', 'CC03', 'CC04', 'CC05', 'LT06'];
-        const AE_HOSPITAL_PRESETS = ['PYNEH', 'TMH', 'QMH', 'QEH', 'PMH', 'PWH', 'NDH'];
         const NO_SITE_EQUIPMENT = ['Vacuum Mattress'];
 
         const O2_EQUIPMENT_CONFIG = {
@@ -217,7 +216,7 @@
                 patientHandoverTime: typeof raw.patientHandoverTime === 'string' ? raw.patientHandoverTime : '',
                 handoverParty: (raw.handoverParty === 'Ambulance' || raw.handoverParty === 'A&E') ? raw.handoverParty : '',
                 handoverAmbulanceNo: typeof raw.handoverAmbulanceNo === 'string' ? raw.handoverAmbulanceNo.replace(/[^0-9]/g, '') : '',
-                handoverHospital: typeof raw.handoverHospital === 'string' ? raw.handoverHospital : '',
+                handoverHospital: (raw.handoverHospital === 'TMH' || raw.handoverHospital === 'PYNEH') ? raw.handoverHospital : '',
                 patientSex: (raw.patientSex === 'Male' || raw.patientSex === 'Female') ? raw.patientSex : '',
                 patientAge: typeof raw.patientAge === 'string' ? raw.patientAge : '',
                 allergyStatus: typeof raw.allergyStatus === 'string' ? raw.allergyStatus : '',
@@ -276,8 +275,7 @@
             selectedEquips: [],
             selectedEquipZone: '',
             selectedDrugKey: '',
-            editingDrugIdx: null,
-            otherHospitalOpen: false
+            editingDrugIdx: null
         };
 
         let saveDebounceTimer = null;
@@ -659,11 +657,6 @@
             state.patientOnboardTime = el('patientOnboardTime').value.trim();
             state.patientHandoverTime = el('patientHandoverTime').value.trim();
             state.handoverAmbulanceNo = el('ambulanceNumberInput') ? el('ambulanceNumberInput').value.replace(/[^0-9]/g, '') : '';
-            const otherHospWrap = el('handoverHospitalOtherWrapper');
-            const otherHospInp = el('handoverHospitalOtherInput');
-            if (otherHospWrap && !otherHospWrap.classList.contains('hidden') && otherHospInp) {
-                state.handoverHospital = otherHospInp.value.trim();
-            }
             state.patientAge = el('patientAge').value.trim();
             state.allergyStatus = el('allergyStatus').value.trim();
             state.chiefComplaint = el('chiefComplaint').value.trim();
@@ -713,10 +706,6 @@
             el('patientOnboardTime').value = state.patientOnboardTime;
             el('patientHandoverTime').value = state.patientHandoverTime;
             if (el('ambulanceNumberInput')) el('ambulanceNumberInput').value = state.handoverAmbulanceNo || '';
-            ui.otherHospitalOpen = Boolean(state.handoverHospital) && !AE_HOSPITAL_PRESETS.includes(state.handoverHospital);
-            if (el('handoverHospitalOtherInput')) {
-                el('handoverHospitalOtherInput').value = ui.otherHospitalOpen ? state.handoverHospital : '';
-            }
             el('patientAge').value = state.patientAge;
             el('allergyStatus').value = state.allergyStatus;
             el('chiefComplaint').value = state.chiefComplaint;
@@ -1066,14 +1055,12 @@
 
         function formatHandoverPartyDisplay() {
             if (!state.handoverParty) return '';
-            const hosp = (state.handoverHospital || '').trim();
             if (state.handoverParty === 'Ambulance') {
                 const num = (state.handoverAmbulanceNo || '').trim();
-                const base = num ? ('Ambulance (A' + num + ')') : 'Ambulance';
-                return hosp ? (base + ' → ' + hosp) : base;
+                return num ? ('Ambulance (A' + num + ')') : 'Ambulance';
             }
             if (state.handoverParty === 'A&E') {
-                return hosp ? ('A&E (' + hosp + ')') : 'A&E';
+                return state.handoverHospital ? ('A&E (' + state.handoverHospital + ')') : 'A&E';
             }
             return state.handoverParty;
         }
@@ -1087,30 +1074,10 @@
             }
             const aeGrp = el('aeHospitalGroup');
             if (aeGrp) {
-                aeGrp.classList.toggle('hidden', state.handoverParty !== 'A&E' && state.handoverParty !== 'Ambulance');
+                aeGrp.classList.toggle('hidden', state.handoverParty !== 'A&E');
             }
-            const aeLbl = el('aeHospitalLabel');
-            if (aeLbl) {
-                aeLbl.textContent = state.handoverParty === 'Ambulance' ? 'Destination A&E (Optional)' : 'A&E Hospital';
-            }
-            const curHosp = (state.handoverHospital || '').trim();
-            const isOther = ui.otherHospitalOpen || (Boolean(curHosp) && !AE_HOSPITAL_PRESETS.includes(curHosp));
-            document.querySelectorAll('[data-action="set-ae-hospital"]').forEach((btn) => {
-                const active = !isOther && btn.getAttribute('data-val') === curHosp;
-                btn.className = active ? 'choice-btn active' : 'choice-btn';
-            });
-            const otherBtn = document.querySelector('[data-action="select-others-hospital"]');
-            if (otherBtn) {
-                otherBtn.className = isOther ? 'choice-btn active' : 'choice-btn';
-            }
-            const otherWrap = el('handoverHospitalOtherWrapper');
-            if (otherWrap) {
-                otherWrap.classList.toggle('hidden', !isOther);
-            }
-            const otherInp = el('handoverHospitalOtherInput');
-            if (otherInp && isOther && document.activeElement !== otherInp && !AE_HOSPITAL_PRESETS.includes(curHosp)) {
-                otherInp.value = curHosp;
-            }
+            if (el('btnAeTmh')) el('btnAeTmh').className = state.handoverHospital === 'TMH' ? 'choice-btn active' : 'choice-btn';
+            if (el('btnAePyneh')) el('btnAePyneh').className = state.handoverHospital === 'PYNEH' ? 'choice-btn active' : 'choice-btn';
         }
 
         function updateAllergyPresetUI() {
@@ -3533,12 +3500,11 @@
             ui.sample = { P: [] };
             ui.lopqrstOpen = false;
             ui.activeAssessTab = '';
-            ui.otherHospitalOpen = false;
 
             // Explicitly wipe all input values & defaultValues across the entire app
             const allInputIds = [
                 'calloutTime', 'calloutLocation', 'patientContactTime', 'patientOnboardTime',
-                'patientHandoverTime', 'ambulanceNumberInput', 'handoverHospitalOtherInput', 'patientAge', 'allergyStatus',
+                'patientHandoverTime', 'ambulanceNumberInput', 'patientAge', 'allergyStatus',
                 'chiefComplaint', 'caseSummary',
                 'vitalTime', 'sys', 'dia', 'hr', 'spo2', 'rr', 'gcsCustomInput',
                 'hstixInput', 'hstixTimeInput', 'temp', 'tempTimeInput',
@@ -3786,32 +3752,9 @@
                     }
                     break;
                 case 'set-ae-hospital':
-                    state.handoverHospital = (state.handoverHospital === val && !ui.otherHospitalOpen) ? '' : val;
-                    ui.otherHospitalOpen = false;
-                    if (el('handoverHospitalOtherInput')) el('handoverHospitalOtherInput').value = '';
+                    state.handoverHospital = (state.handoverHospital === val) ? '' : val;
                     dismissUndoBanner();
                     updateHandoverPartyUI();
-                    flushReportRender();
-                    flushSave(true);
-                    break;
-                case 'select-others-hospital':
-                    ui.otherHospitalOpen = !ui.otherHospitalOpen;
-                    if (ui.otherHospitalOpen) {
-                        if (AE_HOSPITAL_PRESETS.includes(state.handoverHospital)) {
-                            state.handoverHospital = '';
-                        }
-                        if (el('handoverHospitalOtherInput')) {
-                            el('handoverHospitalOtherInput').value = state.handoverHospital || '';
-                        }
-                    } else {
-                        state.handoverHospital = '';
-                        if (el('handoverHospitalOtherInput')) el('handoverHospitalOtherInput').value = '';
-                    }
-                    dismissUndoBanner();
-                    updateHandoverPartyUI();
-                    if (ui.otherHospitalOpen && el('handoverHospitalOtherInput')) {
-                        el('handoverHospitalOtherInput').focus();
-                    }
                     flushReportRender();
                     flushSave(true);
                     break;
