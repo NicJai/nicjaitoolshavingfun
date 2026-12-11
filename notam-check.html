@@ -729,6 +729,33 @@
       return s;
     }
 
+    function extractEmbeddedScheduleFromText(rawOrEText) {
+      if (!rawOrEText) return '';
+      const rawStr = String(rawOrEText);
+      const eM = rawStr.match(/\bE\)\s*([\s\S]+?)(?=\s+[FG]\)|$)/i);
+      const text = (eM ? eM[1] : rawStr).toUpperCase().replace(/\s+/g, ' ').trim();
+      if (!text) return '';
+
+      const dayListSrc = '(?:\\d{1,2}(?:\\s*-\\s*\\d{1,2})?(?:\\s*,\\s*|\\s+))*\\d{1,2}(?:\\s*-\\s*\\d{1,2})?';
+      const timeListSrc = '\\d{4}\\s*-\\s*\\d{4}(?:(?:\\s*,\\s*|\\s+)\\d{4}\\s*-\\s*\\d{4})*';
+      const monthFirstSrc = `\\b(?:${MONTH_REGEX_SRC})\\s+${dayListSrc}(?:\\s*-\\s*(?:${MONTH_REGEX_SRC})\\s+\\d{1,2})?(?:,?\\s*20\\d{2})?(?:\\s*UTC)?\\s*(?::|-|\\s)\\s*${timeListSrc}`;
+      const dayFirstSrc = `\\b${dayListSrc}\\s+(?:${MONTH_REGEX_SRC})(?:,?\\s*20\\d{2})?(?:\\s*UTC)?\\s*(?::|-|\\s)\\s*${timeListSrc}`;
+      const monthScheduleRe = new RegExp(`(?:${monthFirstSrc}|${dayFirstSrc})`, 'g');
+      const monthMatches = text.match(monthScheduleRe);
+      if (monthMatches && monthMatches.length) {
+        return monthMatches.map(s => s.trim()).join('; ');
+      }
+
+      const dowScheduleRe = new RegExp(`\\b(?:MON|TUE|WED|THU|FRI|SAT|SUN)(?:(?:\\s*-\\s*|\\s*,\\s*|\\s+)(?:MON|TUE|WED|THU|FRI|SAT|SUN))*(?:\\s*UTC)?\\s*(?::|-|\\s)\\s*${timeListSrc}`, 'g');
+      const dowMatches = text.match(dowScheduleRe);
+      if (dowMatches && dowMatches.length) {
+        return dowMatches.map(s => s.trim()).join('; ');
+      }
+
+      const dlyMatch = text.match(new RegExp(`\\b(?:DLY|DAILY)\\s*(?::|-|\\s)\\s*${timeListSrc}`));
+      return dlyMatch ? dlyMatch[0].trim() : '';
+    }
+
     function getNotamScheduleIntervals(notam, rangeStart, rangeEnd) {
       const fromD = notam.validFromUtc ? new Date(notam.validFromUtc) : null;
       const toD = notam.validToUtc ? new Date(notam.validToUtc) : null;
@@ -737,7 +764,11 @@
       if (validFrom && validFrom >= rangeEnd) return [];
       if (validTo && validTo <= rangeStart) return [];
 
-      const rawD = (notam.dField || '').toUpperCase().replace(/\bUTC\b/g, '').trim();
+      const rawD = (notam.dField || extractEmbeddedScheduleFromText(notam.rawText) || '')
+        .toUpperCase()
+        .replace(/\bUTC\b/g, '')
+        .replace(/(?:^|[\s;,])\d{1,2}\)\s*/g, ' ')
+        .trim();
       const candidates = getUtcCandidateDays(rangeStart, rangeEnd);
       const intervals = [];
       const overlaps = (iv) => iv.start < rangeEnd && iv.end > rangeStart;
@@ -1035,7 +1066,7 @@
       const cM = text.match(/\bC\)\s*(\d{10}(?:EST)?|PERM)\b/i);
       const dM = text.match(/\bD\)\s*(.+?)(?=\s+E\))/);
       const eM = text.match(/\bE\)\s*(.+?)(?=\s+[FG]\)|$)/);
-      const gM = text.match(/\bG\)\s*([A-Z0-9]+(?:\s*(?:FT|M)\s*(?:AGL|AMSL)?)?)/i);
+      const gM = text.match(/\bG\)\s*(\d+(?:\.\d+)?\s*(?:FT|M)(?:\s*(?:AGL|AMSL))?|[A-Z0-9]+)/i);
 
       const eText = (eM ? eM[1] : text).replace(/\)\s*$/, '').trim();
 
@@ -1102,10 +1133,11 @@
       }
       if (radius === null) radius = 500;
 
+      const effectiveD = dM ? dM[1].trim() : extractEmbeddedScheduleFromText(eText);
       const dailyWindowsUtc = [];
       const seenWin = new Set();
-      if (dM) {
-        for (const wm of dM[1].matchAll(/\b(\d{2})(\d{2})\s*-\s*(\d{2})(\d{2})\b/g)) {
+      if (effectiveD) {
+        for (const wm of effectiveD.matchAll(/\b(\d{2})(\d{2})\s*-\s*(\d{2})(\d{2})\b/g)) {
           const key = `${wm[1]}:${wm[2]}-${wm[3]}:${wm[4]}`;
           if (!seenWin.has(key)) {
             seenWin.add(key);
@@ -1152,8 +1184,8 @@
         validFromUtc: bM ? parseIcaoStamp(bM[1]) : new Date().toISOString(),
         validToUtc: (cStamp && cStamp !== 'PERM') ? parseIcaoStamp(cStamp) : '2099-12-31T23:59:00Z',
         dailyWindowsUtc,
-        dField: dM ? dM[1].trim() : '',
-        schedule: dM ? `${dM[1].trim()} UTC` : (bM && cStamp ? `${bM[1].slice(2, 6)} ${bM[1].slice(6)}–${cStamp === 'PERM' ? 'PERM' : cStamp.slice(6)} UTC` : 'Active'),
+        dField: effectiveD,
+        schedule: effectiveD ? `${effectiveD} UTC` : (bM && cStamp ? `${bM[1].slice(2, 6)} ${bM[1].slice(6)}–${cStamp === 'PERM' ? 'PERM' : cStamp.slice(6)} UTC` : 'Active'),
         rawText: text
       };
     }
