@@ -429,6 +429,13 @@
             <div class="card-hdr">
                 <h2 class="card-title">3. Crew Sign-Off &amp; Submit</h2>
             </div>
+            <div style="margin-bottom: 12px;">
+                <label>Responding Base</label>
+                <div class="seg-group" id="respondingBaseGroup" role="group" aria-label="Responding Base">
+                    <button type="button" class="seg-btn" data-base="CLK">CLK</button>
+                    <button type="button" class="seg-btn" data-base="KTD">KTD</button>
+                </div>
+            </div>
             <div class="grid-3">
                 <div>
                     <label for="crewInitials">Crew Initials *</label>
@@ -439,23 +446,6 @@
                     <input type="text" id="caseNumber" maxlength="40">
                 </div>
                 <div>
-                    <label>Responding Base</label>
-                    <div class="seg-group" id="respondingBaseGroup" role="group" aria-label="Responding Base">
-                        <button type="button" class="seg-btn" data-base="CLK">CLK</button>
-                        <button type="button" class="seg-btn" data-base="KTD">KTD</button>
-                    </div>
-                </div>
-            </div>
-            <div class="grid-3" style="margin-top: 12px;">
-                <div class="span-2">
-                    <label for="respondingCrewInput">Responding Crew</label>
-                    <div class="crew-input-row">
-                        <input type="text" id="respondingCrewInput" maxlength="80" placeholder="Enter crew name / initials (free text)">
-                        <button type="button" id="btnAddCrew" class="btn btn-outline">+ Add</button>
-                    </div>
-                    <div id="crewChips" class="chip-list"></div>
-                </div>
-                <div>
                     <label for="baseRemarks">Base Remarks (Optional)</label>
                     <select id="baseRemarks">
                         <option value="">— None —</option>
@@ -464,6 +454,14 @@
                         <option value="Drug Use + BLS">Drug Use + BLS</option>
                     </select>
                 </div>
+            </div>
+            <div style="margin-top: 12px;">
+                <label for="respondingCrewInput">Responding Crew</label>
+                <div class="crew-input-row">
+                    <input type="text" id="respondingCrewInput" maxlength="80" placeholder="Enter crew name / initials (free text)">
+                    <button type="button" id="btnAddCrew" class="btn btn-outline">+ Add</button>
+                </div>
+                <div id="crewChips" class="chip-list"></div>
             </div>
             <div class="btn-row" style="margin-top: 14px;">
                 <button type="button" id="btnSaveCase" class="btn btn-emerald" disabled>✓ Confirm &amp; Submit</button>
