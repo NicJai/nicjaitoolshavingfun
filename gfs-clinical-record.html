@@ -11,8 +11,8 @@
     <link rel="manifest" href="./gfs-clinical-manifest.json">
     <link rel="apple-touch-icon" href="./gfs-clinical-assets/icon.svg">
     <title>GFS Clinical Record</title>
-    <link rel="stylesheet" href="./gfs-clinical-assets/css/main.css?v=33">
-    <link rel="stylesheet" href="./gfs-clinical-assets/css/arrest-mode.css?v=33">
+    <link rel="stylesheet" href="./gfs-clinical-assets/css/main.css?v=34">
+    <link rel="stylesheet" href="./gfs-clinical-assets/css/arrest-mode.css?v=34">
 </head>
 <body>
     <div id="appRoot" class="app-shell">
@@ -307,6 +307,18 @@
                                 <button type="button" id="btnAdjNpa" data-action="set-airway-adjunct" data-val="NPA" class="choice-btn">NPA</button>
                                 <button type="button" id="btnAdjIgel" data-action="set-airway-adjunct" data-val="I-Gel" class="choice-btn">I-Gel</button>
                                 <button type="button" id="btnAdjEtt" data-action="set-airway-adjunct" data-val="ET-Tube" class="choice-btn">ET-Tube</button>
+                            </div>
+                            <div id="igelSizeGroup" class="hidden" style="margin-top: 8px;">
+                                <label class="field-label" style="color: #fca5a5;">i-gel® Size (Colour-Coded)</label>
+                                <div class="color-size-grid" id="igelSizeGrid">
+                                    <button type="button" data-action="set-igel-size" data-val="1" class="color-size-btn" style="--sz-color:#ec4899;"><span class="sz-dot"></span><span class="sz-main">1</span><span class="sz-sub">2–5kg</span></button>
+                                    <button type="button" data-action="set-igel-size" data-val="1.5" class="color-size-btn" style="--sz-color:#38bdf8;"><span class="sz-dot"></span><span class="sz-main">1.5</span><span class="sz-sub">5–12kg</span></button>
+                                    <button type="button" data-action="set-igel-size" data-val="2" class="color-size-btn" style="--sz-color:#94a3b8;"><span class="sz-dot"></span><span class="sz-main">2</span><span class="sz-sub">10–25kg</span></button>
+                                    <button type="button" data-action="set-igel-size" data-val="2.5" class="color-size-btn" style="--sz-color:#f8fafc;"><span class="sz-dot"></span><span class="sz-main">2.5</span><span class="sz-sub">25–35kg</span></button>
+                                    <button type="button" data-action="set-igel-size" data-val="3" class="color-size-btn" style="--sz-color:#facc15;"><span class="sz-dot"></span><span class="sz-main">3</span><span class="sz-sub">30–60kg</span></button>
+                                    <button type="button" data-action="set-igel-size" data-val="4" class="color-size-btn" style="--sz-color:#22c55e;"><span class="sz-dot"></span><span class="sz-main">4</span><span class="sz-sub">50–90kg</span></button>
+                                    <button type="button" data-action="set-igel-size" data-val="5" class="color-size-btn" style="--sz-color:#f97316;"><span class="sz-dot"></span><span class="sz-main">5</span><span class="sz-sub">90+kg</span></button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -897,6 +909,27 @@
 
                         <div id="drugDosePresetChips" class="preset-row hidden"></div>
 
+                        <div id="hbDetailsBox" class="hb-details-box hidden">
+                            <div style="margin-bottom: 8px;">
+                                <label class="field-label" style="color: #6ee7b7;">Heparin Block — IV Cannula Size (Gauge)</label>
+                                <div class="color-size-grid" id="hbGaugeGrid">
+                                    <button type="button" data-action="set-hb-gauge" data-val="14G" class="color-size-btn" style="--sz-color:#f97316;"><span class="sz-dot"></span><span class="sz-main">14G</span><span class="sz-sub">Orange</span></button>
+                                    <button type="button" data-action="set-hb-gauge" data-val="16G" class="color-size-btn" style="--sz-color:#94a3b8;"><span class="sz-dot"></span><span class="sz-main">16G</span><span class="sz-sub">Grey</span></button>
+                                    <button type="button" data-action="set-hb-gauge" data-val="18G" class="color-size-btn" style="--sz-color:#22c55e;"><span class="sz-dot"></span><span class="sz-main">18G</span><span class="sz-sub">Green</span></button>
+                                    <button type="button" data-action="set-hb-gauge" data-val="20G" class="color-size-btn" style="--sz-color:#ec4899;"><span class="sz-dot"></span><span class="sz-main">20G</span><span class="sz-sub">Pink</span></button>
+                                    <button type="button" data-action="set-hb-gauge" data-val="22G" class="color-size-btn" style="--sz-color:#3b82f6;"><span class="sz-dot"></span><span class="sz-main">22G</span><span class="sz-sub">Blue</span></button>
+                                    <button type="button" data-action="set-hb-gauge" data-val="24G" class="color-size-btn" style="--sz-color:#eab308;"><span class="sz-dot"></span><span class="sz-main">24G</span><span class="sz-sub">Yellow</span></button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="field-label" style="color: #6ee7b7;">Insertion Site (Dorsal Hand Only)</label>
+                                <div class="grid-2" id="hbSiteGrid">
+                                    <button type="button" data-action="set-hb-site" data-val="Left Hand" class="choice-btn">Left Hand</button>
+                                    <button type="button" data-action="set-hb-site" data-val="Right Hand" class="choice-btn">Right Hand</button>
+                                </div>
+                            </div>
+                        </div>
+
                         <div style="margin-bottom: 8px;">
                             <label class="field-label">Route</label>
                             <div id="drugRouteButtons" class="preset-row">
@@ -1410,8 +1443,8 @@
         </div>
     </div>
 
-    <script src="./gfs-clinical-assets/vendor/qrcode.min.js?v=33"></script>
-    <script src="./gfs-clinical-assets/js/app.js?v=33"></script>
-    <script src="./gfs-clinical-assets/js/arrest-mode.js?v=33"></script>
+    <script src="./gfs-clinical-assets/vendor/qrcode.min.js?v=34"></script>
+    <script src="./gfs-clinical-assets/js/app.js?v=34"></script>
+    <script src="./gfs-clinical-assets/js/arrest-mode.js?v=34"></script>
 </body>
 </html>

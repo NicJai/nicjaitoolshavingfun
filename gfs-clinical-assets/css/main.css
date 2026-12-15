@@ -4918,3 +4918,79 @@
             height: auto;
             image-rendering: pixelated;
         }
+
+        /* Colour-Coded Equipment Size Pickers (i-gel & Heparin Block) */
+        .color-size-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .color-size-btn {
+            min-height: 44px;
+            padding: 6px 10px;
+            border-radius: 9px;
+            border: 1.5px solid rgba(148, 163, 184, 0.35);
+            background: rgba(15, 23, 42, 0.75);
+            color: #f8fafc;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-weight: 700;
+            cursor: pointer;
+            flex: 1 1 auto;
+        }
+        .color-size-btn .sz-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--sz-color, #94a3b8);
+            border: 1.5px solid rgba(255, 255, 255, 0.55);
+            flex-shrink: 0;
+        }
+        .color-size-btn .sz-main {
+            font-size: 0.86rem;
+            font-weight: 800;
+        }
+        .color-size-btn .sz-sub {
+            font-size: 0.68rem;
+            color: #cbd5e1;
+            font-weight: 600;
+        }
+        .color-size-btn.selected {
+            border-color: var(--sz-color, #38bdf8);
+            background: color-mix(in srgb, var(--sz-color, #38bdf8) 24%, #0f172a);
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--sz-color, #38bdf8) 40%, transparent);
+        }
+        .hb-details-box {
+            margin-bottom: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(6, 78, 59, 0.22);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+        }
+
+        html.day-mode .color-size-btn {
+            background: #ffffff;
+            color: #0f172a;
+            border-color: #cbd5e1;
+        }
+        html.day-mode .color-size-btn .sz-dot {
+            border-color: rgba(15, 23, 42, 0.35);
+        }
+        html.day-mode .color-size-btn .sz-sub {
+            color: #475569;
+        }
+        html.day-mode .color-size-btn.selected {
+            border-color: var(--sz-color, #0284c7);
+            background: color-mix(in srgb, var(--sz-color, #0284c7) 18%, #ffffff);
+            color: #0f172a;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--sz-color, #0284c7) 35%, transparent);
+        }
+        html.day-mode .hb-details-box {
+            background: #ecfdf5;
+            border-color: #6ee7b7;
+        }
+        html.day-mode .hb-details-box .field-label {
+            color: #065f46 !important;
+        }

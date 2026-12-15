@@ -244,6 +244,9 @@
             selectedAvpu: '',
             airwayPatent: '',
             airwayAdjunct: '',
+            airwayAdjunctSize: '',
+            hbGauge: '',
+            hbSite: '',
             gcsOpen: false,
             gcsEye: null,
             gcsVerbal: null,
@@ -1279,6 +1282,7 @@
             if (isHighConscious) {
                 ui.airwayPatent = 'Yes';
                 ui.airwayAdjunct = '';
+                ui.airwayAdjunctSize = '';
             }
 
             const airwayBox = el('airwayBox');
@@ -1294,6 +1298,13 @@
             Object.keys(adjMap).forEach((k) => {
                 el(adjMap[k]).className = ui.airwayAdjunct === k ? 'choice-btn active-priority' : 'choice-btn';
             });
+            const igelGroup = el('igelSizeGroup');
+            if (igelGroup) {
+                igelGroup.classList.toggle('hidden', ui.airwayPatent !== 'No' || ui.airwayAdjunct !== 'I-Gel');
+                igelGroup.querySelectorAll('.color-size-btn').forEach((btn) => {
+                    btn.classList.toggle('selected', btn.getAttribute('data-val') === ui.airwayAdjunctSize);
+                });
+            }
         }
 
         function syncDrawersUI() {
@@ -2002,6 +2013,7 @@
             ui.selectedAvpu = '';
             ui.airwayPatent = '';
             ui.airwayAdjunct = '';
+            ui.airwayAdjunctSize = '';
             ui.gcsEye = null;
             ui.gcsVerbal = null;
             ui.gcsMotor = null;
@@ -2091,7 +2103,11 @@
             if (ui.airwayPatent === 'Yes') {
                 airwayDisplay = 'Patent (Yes)';
             } else if (ui.airwayPatent === 'No') {
-                airwayDisplay = ui.airwayAdjunct ? ('No (' + ui.airwayAdjunct + ')') : 'No';
+                if (ui.airwayAdjunct === 'I-Gel' && ui.airwayAdjunctSize) {
+                    airwayDisplay = 'No (I-Gel Size ' + ui.airwayAdjunctSize + ')';
+                } else {
+                    airwayDisplay = ui.airwayAdjunct ? ('No (' + ui.airwayAdjunct + ')') : 'No';
+                }
             }
 
             const row = {
@@ -2099,6 +2115,7 @@
                 avpu: ui.selectedAvpu || '-',
                 airwayPatent: ui.airwayPatent || '',
                 airwayAdjunct: ui.airwayAdjunct || '',
+                airwayAdjunctSize: ui.airwayAdjunct === 'I-Gel' ? (ui.airwayAdjunctSize || '') : '',
                 airwayDisplay: airwayDisplay,
                 gcsEye: ui.gcsEye,
                 gcsVerbal: ui.gcsVerbal,
@@ -2165,6 +2182,7 @@
             ui.selectedAvpu = (r.avpu && r.avpu !== '-') ? r.avpu : '';
             ui.airwayPatent = r.airwayPatent || '';
             ui.airwayAdjunct = r.airwayAdjunct || '';
+            ui.airwayAdjunctSize = r.airwayAdjunctSize || '';
             ui.gcsEye = r.gcsEye !== undefined ? r.gcsEye : null;
             ui.gcsVerbal = r.gcsVerbal !== undefined ? r.gcsVerbal : null;
             ui.gcsMotor = r.gcsMotor !== undefined ? r.gcsMotor : null;
@@ -2387,6 +2405,23 @@
             }).join('');
         }
 
+        function updateHbDetailsUI() {
+            const box = el('hbDetailsBox');
+            if (!box) return;
+            box.classList.toggle('hidden', ui.selectedDrugKey !== 'hb');
+            box.querySelectorAll('#hbGaugeGrid .color-size-btn').forEach((btn) => {
+                btn.classList.toggle('selected', btn.getAttribute('data-val') === ui.hbGauge);
+            });
+            box.querySelectorAll('#hbSiteGrid .choice-btn').forEach((btn) => {
+                btn.classList.toggle('active', btn.getAttribute('data-val') === ui.hbSite);
+            });
+        }
+
+        function syncHbDoseInput() {
+            const combined = [ui.hbGauge, ui.hbSite].filter(Boolean).join(' · ');
+            el('drugDoseInput').value = combined || 'Set HB only';
+        }
+
         function selectAcmoDrug(key) {
             const drug = ACMO_DRUGS[key];
             if (!drug) return;
@@ -2407,16 +2442,26 @@
             }
 
             el('drugNameInput').value = drug.name;
-            el('drugDoseInput').value = defaultDose;
             setDrugRouteUI(drug.route);
 
             const chips = el('drugDosePresetChips');
-            chips.innerHTML = drug.doses.map((d) =>
-                '<button type="button" data-action="set-dose-preset" data-val="' + escapeHtml(d) + '" class="preset-btn' + (d === defaultDose ? ' selected' : '') + '">' + escapeHtml(d) + '</button>'
-            ).join('');
-            chips.classList.remove('hidden');
-
-
+            if (key === 'hb') {
+                ui.hbGauge = '';
+                ui.hbSite = '';
+                chips.innerHTML = '';
+                chips.classList.add('hidden');
+                updateHbDetailsUI();
+                syncHbDoseInput();
+            } else {
+                ui.hbGauge = '';
+                ui.hbSite = '';
+                updateHbDetailsUI();
+                el('drugDoseInput').value = defaultDose;
+                chips.innerHTML = drug.doses.map((d) =>
+                    '<button type="button" data-action="set-dose-preset" data-val="' + escapeHtml(d) + '" class="preset-btn' + (d === defaultDose ? ' selected' : '') + '">' + escapeHtml(d) + '</button>'
+                ).join('');
+                chips.classList.remove('hidden');
+            }
         }
 
         function setDrugRouteUI(route) {
@@ -2429,6 +2474,8 @@
         function resetDrugForm() {
             ui.selectedDrugKey = '';
             ui.editingDrugIdx = null;
+            ui.hbGauge = '';
+            ui.hbSite = '';
             el('drugNameInput').value = '';
             el('drugDoseInput').value = '';
             el('drugRouteInput').value = '';
@@ -2436,6 +2483,7 @@
             document.querySelectorAll('#acmoDrugPresets .preset-btn, #drugRouteButtons .preset-btn').forEach((b) => b.classList.remove('selected'));
             el('drugDosePresetChips').innerHTML = '';
             el('drugDosePresetChips').classList.add('hidden');
+            updateHbDetailsUI();
 
             el('btnAddDrug').innerHTML = '<span>➕ Add Drug</span>';
             el('btnCancelDrugEdit').classList.add('hidden');
@@ -3772,11 +3820,19 @@
                     break;
                 case 'set-airway':
                     ui.airwayPatent = (ui.airwayPatent === val) ? '' : val;
-                    if (ui.airwayPatent !== 'No') ui.airwayAdjunct = '';
+                    if (ui.airwayPatent !== 'No') {
+                        ui.airwayAdjunct = '';
+                        ui.airwayAdjunctSize = '';
+                    }
                     updateAirwayUI();
                     break;
                 case 'set-airway-adjunct':
                     ui.airwayAdjunct = (ui.airwayAdjunct === val) ? '' : val;
+                    if (ui.airwayAdjunct !== 'I-Gel') ui.airwayAdjunctSize = '';
+                    updateAirwayUI();
+                    break;
+                case 'set-igel-size':
+                    ui.airwayAdjunctSize = (ui.airwayAdjunctSize === val) ? '' : val;
                     updateAirwayUI();
                     break;
                 case 'toggle-drawer':
@@ -4372,6 +4428,16 @@
                         b.classList.toggle('selected', b.getAttribute('data-val') === val);
                     });
                     break;
+                case 'set-hb-gauge':
+                    ui.hbGauge = (ui.hbGauge === val) ? '' : val;
+                    updateHbDetailsUI();
+                    syncHbDoseInput();
+                    break;
+                case 'set-hb-site':
+                    ui.hbSite = (ui.hbSite === val) ? '' : val;
+                    updateHbDetailsUI();
+                    syncHbDoseInput();
+                    break;
                 case 'select-route':
                     setDrugRouteUI(val);
                     break;
@@ -4393,7 +4459,14 @@
                         }
                         tStr = fmt;
                     }
-                    const entry = { time: tStr, name: name, dose: dose || '—', route: route || '—' };
+                    const entry = {
+                        time: tStr,
+                        name: name,
+                        dose: dose || '—',
+                        route: route || '—',
+                        hbGauge: ui.selectedDrugKey === 'hb' ? ui.hbGauge : '',
+                        hbSite: ui.selectedDrugKey === 'hb' ? ui.hbSite : ''
+                    };
                     const wasEdit = ui.editingDrugIdx;
                     if (wasEdit !== null && wasEdit >= 0 && wasEdit < state.drugItems.length) {
                         state.drugItems[wasEdit] = entry;
@@ -4418,6 +4491,21 @@
                     el('drugDoseInput').value = item.dose === '—' ? '' : item.dose;
                     setDrugRouteUI(item.route === '—' ? '' : item.route);
                     el('drugTimeInput').value = item.time;
+                    if (item.hbGauge || item.hbSite || /heparin block/i.test(item.name)) {
+                        ui.selectedDrugKey = 'hb';
+                        ui.hbGauge = item.hbGauge || '';
+                        ui.hbSite = item.hbSite || '';
+                        document.querySelectorAll('#acmoDrugPresets .preset-btn').forEach((b) => {
+                            b.classList.toggle('selected', b.getAttribute('data-val') === 'hb');
+                        });
+                        el('drugDosePresetChips').innerHTML = '';
+                        el('drugDosePresetChips').classList.add('hidden');
+                    } else {
+                        ui.selectedDrugKey = '';
+                        ui.hbGauge = '';
+                        ui.hbSite = '';
+                    }
+                    updateHbDetailsUI();
                     el('btnAddDrug').innerHTML = '<span>💾 Update Drug</span>';
                     el('btnCancelDrugEdit').classList.remove('hidden');
                     setActivePartTab('part4', false);
