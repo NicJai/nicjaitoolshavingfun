@@ -379,6 +379,7 @@
             if (!p) {
                 if (banner) banner.classList.add('hidden');
                 if (medCard) medCard.classList.add('hidden');
+                updateAirwayUI();
                 return;
             }
             if (banner && txt) {
@@ -390,6 +391,7 @@
                 const jextWarn = p.weightKg < 30 ? ' · <span style="color:#fca5a5;font-weight:800;">Jext® contraindicated (&lt;30kg)</span>' : '';
                 medCard.innerHTML = '👶 <strong>Pediatric Dosing (' + p.age + 'y, ~' + p.weightKg + ' kg):</strong> NS Bolus <strong>' + p.bolus10 + '–' + p.bolus20 + ' mL</strong> (10–20 mL/kg) · Salbutamol <strong>2 puffs</strong> · ORS max <strong>3 sachets</strong>' + jextWarn;
             }
+            updateAirwayUI();
         }
 
         /* 3. LAZY CDN LOADER */
@@ -1361,9 +1363,20 @@
             });
             const igelGroup = el('igelSizeGroup');
             if (igelGroup) {
+                const isPedi = Boolean(getPediatricParams());
+                const targetGroup = isPedi ? 'pedi' : 'adult';
+                const lbl = el('igelSizeLabel');
+                if (lbl) lbl.textContent = isPedi ? 'i-gel® Size — Paediatric (<12 yrs)' : 'i-gel® Size — Adult';
                 igelGroup.classList.toggle('hidden', ui.airwayPatent !== 'No' || ui.airwayAdjunct !== 'I-Gel');
                 igelGroup.querySelectorAll('.color-size-btn').forEach((btn) => {
-                    btn.classList.toggle('selected', btn.getAttribute('data-val') === ui.airwayAdjunctSize);
+                    const grp = btn.getAttribute('data-igel-group');
+                    const val = btn.getAttribute('data-val');
+                    const isMatch = (grp === targetGroup);
+                    btn.classList.toggle('hidden', !isMatch);
+                    if (!isMatch && ui.airwayAdjunctSize === val) {
+                        ui.airwayAdjunctSize = '';
+                    }
+                    btn.classList.toggle('selected', isMatch && val === ui.airwayAdjunctSize);
                 });
             }
         }

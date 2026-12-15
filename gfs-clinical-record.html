@@ -11,8 +11,8 @@
     <link rel="manifest" href="./gfs-clinical-manifest.json">
     <link rel="apple-touch-icon" href="./gfs-clinical-assets/icon.svg">
     <title>GFS Clinical Record</title>
-    <link rel="stylesheet" href="./gfs-clinical-assets/css/main.css?v=35">
-    <link rel="stylesheet" href="./gfs-clinical-assets/css/arrest-mode.css?v=35">
+    <link rel="stylesheet" href="./gfs-clinical-assets/css/main.css?v=36">
+    <link rel="stylesheet" href="./gfs-clinical-assets/css/arrest-mode.css?v=36">
 </head>
 <body>
     <div id="appRoot" class="app-shell">
@@ -309,15 +309,14 @@
                                 <button type="button" id="btnAdjEtt" data-action="set-airway-adjunct" data-val="ET-Tube" class="choice-btn">ET-Tube</button>
                             </div>
                             <div id="igelSizeGroup" class="hidden" style="margin-top: 8px;">
-                                <label class="field-label" style="color: #fca5a5;">i-gel® Size (Colour-Coded)</label>
+                                <label id="igelSizeLabel" class="field-label" style="color: #fca5a5;">i-gel® Size — Adult</label>
                                 <div class="color-size-grid" id="igelSizeGrid">
-                                    <button type="button" data-action="set-igel-size" data-val="1" class="color-size-btn" style="--sz-color:#ec4899;"><span class="sz-dot"></span><span class="sz-main">1</span><span class="sz-sub">2–5kg</span></button>
-                                    <button type="button" data-action="set-igel-size" data-val="1.5" class="color-size-btn" style="--sz-color:#38bdf8;"><span class="sz-dot"></span><span class="sz-main">1.5</span><span class="sz-sub">5–12kg</span></button>
-                                    <button type="button" data-action="set-igel-size" data-val="2" class="color-size-btn" style="--sz-color:#94a3b8;"><span class="sz-dot"></span><span class="sz-main">2</span><span class="sz-sub">10–25kg</span></button>
-                                    <button type="button" data-action="set-igel-size" data-val="2.5" class="color-size-btn" style="--sz-color:#f8fafc;"><span class="sz-dot"></span><span class="sz-main">2.5</span><span class="sz-sub">25–35kg</span></button>
-                                    <button type="button" data-action="set-igel-size" data-val="3" class="color-size-btn" style="--sz-color:#facc15;"><span class="sz-dot"></span><span class="sz-main">3</span><span class="sz-sub">30–60kg</span></button>
-                                    <button type="button" data-action="set-igel-size" data-val="4" class="color-size-btn" style="--sz-color:#22c55e;"><span class="sz-dot"></span><span class="sz-main">4</span><span class="sz-sub">50–90kg</span></button>
-                                    <button type="button" data-action="set-igel-size" data-val="5" class="color-size-btn" style="--sz-color:#f97316;"><span class="sz-dot"></span><span class="sz-main">5</span><span class="sz-sub">90+kg</span></button>
+                                    <button type="button" data-action="set-igel-size" data-val="1" data-igel-group="pedi" class="color-size-btn" style="--sz-color:#ec4899;"><span class="sz-dot"></span><span class="sz-main">1</span><span class="sz-sub">2–5kg</span></button>
+                                    <button type="button" data-action="set-igel-size" data-val="1.5" data-igel-group="pedi" class="color-size-btn" style="--sz-color:#38bdf8;"><span class="sz-dot"></span><span class="sz-main">1.5</span><span class="sz-sub">5–12kg</span></button>
+                                    <button type="button" data-action="set-igel-size" data-val="2" data-igel-group="pedi" class="color-size-btn" style="--sz-color:#94a3b8;"><span class="sz-dot"></span><span class="sz-main">2</span><span class="sz-sub">10–25kg</span></button>
+                                    <button type="button" data-action="set-igel-size" data-val="2.5" data-igel-group="pedi" class="color-size-btn" style="--sz-color:#f8fafc;"><span class="sz-dot"></span><span class="sz-main">2.5</span><span class="sz-sub">25–35kg</span></button>
+                                    <button type="button" data-action="set-igel-size" data-val="3" data-igel-group="adult" class="color-size-btn" style="--sz-color:#facc15;"><span class="sz-dot"></span><span class="sz-main">3</span><span class="sz-sub">30–60kg</span></button>
+                                    <button type="button" data-action="set-igel-size" data-val="4" data-igel-group="adult" class="color-size-btn" style="--sz-color:#22c55e;"><span class="sz-dot"></span><span class="sz-main">4</span><span class="sz-sub">50–90kg</span></button>
                                 </div>
                             </div>
                         </div>
@@ -1443,8 +1442,8 @@
         </div>
     </div>
 
-    <script src="./gfs-clinical-assets/vendor/qrcode.min.js?v=35"></script>
-    <script src="./gfs-clinical-assets/js/app.js?v=35"></script>
-    <script src="./gfs-clinical-assets/js/arrest-mode.js?v=35"></script>
+    <script src="./gfs-clinical-assets/vendor/qrcode.min.js?v=36"></script>
+    <script src="./gfs-clinical-assets/js/app.js?v=36"></script>
+    <script src="./gfs-clinical-assets/js/arrest-mode.js?v=36"></script>
 </body>
 </html>
