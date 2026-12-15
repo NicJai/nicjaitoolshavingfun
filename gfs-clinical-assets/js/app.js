@@ -626,14 +626,75 @@
             const h = (window.visualViewport && window.visualViewport.height)
                 ? Math.floor(window.visualViewport.height)
                 : window.innerHeight;
+            const vt = (window.visualViewport && window.visualViewport.offsetTop)
+                ? Math.max(0, Math.floor(window.visualViewport.offsetTop))
+                : 0;
             if (h > 0) {
                 document.documentElement.style.setProperty('--app-vh', h + 'px');
             }
+            document.documentElement.style.setProperty('--app-vt', vt + 'px');
             if (window.scrollY !== 0 || window.scrollX !== 0) {
                 window.scrollTo(0, 0);
             }
         }
         syncAppViewportHeight();
+
+        function initIosScrollLock() {
+            let touchStartY = 0;
+            let touchStartX = 0;
+            document.addEventListener('touchstart', (e) => {
+                if (e.touches && e.touches.length === 1) {
+                    touchStartY = e.touches[0].clientY;
+                    touchStartX = e.touches[0].clientX;
+                }
+            }, { passive: true });
+
+            document.addEventListener('touchmove', (e) => {
+                if (!e.touches || e.touches.length !== 1) return;
+                const dy = e.touches[0].clientY - touchStartY;
+                const dx = e.touches[0].clientX - touchStartX;
+                const absDy = Math.abs(dy);
+                const absDx = Math.abs(dx);
+
+                let cur = e.target;
+                let scrollYEl = null;
+                let scrollXEl = null;
+                while (cur && cur !== document.body && cur !== document.documentElement) {
+                    if (cur.nodeType === 1) {
+                        const cs = window.getComputedStyle(cur);
+                        if (!scrollYEl && (cs.overflowY === 'auto' || cs.overflowY === 'scroll') && cur.scrollHeight > cur.clientHeight + 1) {
+                            scrollYEl = cur;
+                        }
+                        if (!scrollXEl && (cs.overflowX === 'auto' || cs.overflowX === 'scroll') && cur.scrollWidth > cur.clientWidth + 1) {
+                            scrollXEl = cur;
+                        }
+                        if (scrollYEl) break;
+                    }
+                    cur = cur.parentNode;
+                }
+
+                if (absDx > absDy && scrollXEl) return;
+                if (!scrollYEl) {
+                    e.preventDefault();
+                    return;
+                }
+                const atTop = scrollYEl.scrollTop <= 0;
+                const atBottom = scrollYEl.scrollTop + scrollYEl.clientHeight >= scrollYEl.scrollHeight - 1;
+                if ((atTop && dy > 0) || (atBottom && dy < 0)) {
+                    e.preventDefault();
+                }
+            }, { passive: false });
+
+            window.addEventListener('focusout', () => {
+                setTimeout(() => {
+                    if (window.scrollY !== 0 || window.scrollX !== 0) {
+                        window.scrollTo(0, 0);
+                    }
+                    syncAppViewportHeight();
+                }, 80);
+            });
+        }
+        initIosScrollLock();
 
         function setPortraitPreviewMode(open) {
             const isOpen = Boolean(open);
