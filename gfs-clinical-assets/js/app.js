@@ -238,9 +238,6 @@
 
         const ui = {
             activePartTab: 'part1',
-            activeSpecialTab: '',
-            dripVolume: 500,
-            dripFactor: 20,
             selectedAvpu: '',
             airwayPatent: '',
             airwayAdjunct: '',
@@ -507,70 +504,6 @@
                 wg.scrollTop = 0;
                 requestAnimationFrame(() => { wg.scrollTop = 0; });
             }
-        }
-
-        const DRIP_SCHEDULES = [
-            { label: '30 min', sub: 'Stat / Bolus', hours: 0.5 },
-            { label: 'q1h', sub: 'Over 1 hr', hours: 1 },
-            { label: 'q2h', sub: 'Over 2 hrs', hours: 2 },
-            { label: 'q3h', sub: 'Over 3 hrs', hours: 3 },
-            { label: 'q4h', sub: 'Over 4 hrs', hours: 4 },
-            { label: 'q6h', sub: 'Over 6 hrs', hours: 6 },
-            { label: 'q8h (TDS)', sub: 'Over 8 hrs', hours: 8 },
-            { label: 'q12h (BD)', sub: 'Over 12 hrs', hours: 12 },
-            { label: 'q24h (OD)', sub: 'Over 24 hrs', hours: 24 }
-        ];
-
-        function renderDripRateTable() {
-            const tbody = el('dripRateTableBody');
-            if (!tbody) return;
-            const vol = Number(ui.dripVolume) || 500;
-            const df = Number(ui.dripFactor) || 20;
-
-            document.querySelectorAll('#dripVolChips .ref-chip-btn').forEach((b) => {
-                b.classList.toggle('active', Number(b.getAttribute('data-val')) === vol);
-            });
-            document.querySelectorAll('#dripFactorChips .ref-chip-btn').forEach((b) => {
-                b.classList.toggle('active', Number(b.getAttribute('data-val')) === df);
-            });
-
-            tbody.innerHTML = DRIP_SCHEDULES.map((item) => {
-                const mlHr = vol / item.hours;
-                const dpm = (vol * df) / (item.hours * 60);
-                const dps = dpm / 60;
-                const mlHrStr = mlHr >= 100 ? String(Math.round(mlHr)) : mlHr.toFixed(1).replace(/\.0$/, '');
-                const dpmStr = dpm >= 10 ? String(Math.round(dpm)) : dpm.toFixed(1);
-                const dpsStr = dps >= 1 ? dps.toFixed(1) : dps.toFixed(2);
-                const secPerDrop = dps > 0 && dps < 1 ? (' <span class="ref-sub">(1 drop / ' + (1 / dps).toFixed(1) + 's)</span>') : '';
-                return '<tr>' +
-                    '<td><span class="ref-regime-big">' + escapeHtml(item.label) + '</span><br><span class="ref-sub">' + escapeHtml(item.sub) + '</span></td>' +
-                    '<td><span class="ref-dps-big">' + escapeHtml(dpsStr) + ' /s</span>' + secPerDrop + '</td>' +
-                    '<td class="ref-meta-right">' + escapeHtml(dpmStr) + ' dpm<br>' + escapeHtml(mlHrStr) + ' mL/hr</td>' +
-                '</tr>';
-            }).join('');
-        }
-
-        function updateSpecialTabUI() {
-            const t = ui.activeSpecialTab || '';
-            const bBls = el('btnSpecialBls');
-            const bDrip = el('btnSpecialDrip');
-            const bPaed = el('btnSpecialPaed');
-            if (bBls) {
-                bBls.className = 'special-subtab-btn' + (t === 'bls' ? ' active-bls' : '');
-                bBls.setAttribute('aria-selected', t === 'bls' ? 'true' : 'false');
-            }
-            if (bDrip) {
-                bDrip.className = 'special-subtab-btn' + (t === 'drip' ? ' active-drip' : '');
-                bDrip.setAttribute('aria-selected', t === 'drip' ? 'true' : 'false');
-            }
-            if (bPaed) {
-                bPaed.className = 'special-subtab-btn' + (t === 'paed' ? ' active-paed' : '');
-                bPaed.setAttribute('aria-selected', t === 'paed' ? 'true' : 'false');
-            }
-            if (el('specialPanelBls')) el('specialPanelBls').classList.toggle('hidden', t !== 'bls');
-            if (el('specialPanelDrip')) el('specialPanelDrip').classList.toggle('hidden', t !== 'drip');
-            if (el('specialPanelPaed')) el('specialPanelPaed').classList.toggle('hidden', t !== 'paed');
-            if (t === 'drip') renderDripRateTable();
         }
 
         function updateSideTabIndicators() {
@@ -3718,18 +3651,6 @@
                 case 'toggle-portrait-preview':
                     setPortraitPreviewMode(!document.body.classList.contains('portrait-preview-open'));
                     break;
-                case 'select-special-tab':
-                    ui.activeSpecialTab = (ui.activeSpecialTab === val) ? '' : (val || '');
-                    updateSpecialTabUI();
-                    break;
-                case 'set-drip-vol':
-                    ui.dripVolume = Number(val) || 500;
-                    renderDripRateTable();
-                    break;
-                case 'set-drip-factor':
-                    ui.dripFactor = Number(val) || 20;
-                    renderDripRateTable();
-                    break;
                 case 'set-part-tab':
                     setPortraitPreviewMode(false);
                     setActivePartTab(val, true);
@@ -4865,8 +4786,6 @@
             hydrateFromStorage();
             applyStateToInputs();
             setActivePartTab(ui.activePartTab, false);
-            updateSpecialTabUI();
-            renderDripRateTable();
             syncDrawersUI();
             updateAvpuUI();
             updateAirwayUI();

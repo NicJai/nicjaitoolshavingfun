@@ -11,8 +11,8 @@
     <link rel="manifest" href="./gfs-clinical-manifest.json">
     <link rel="apple-touch-icon" href="./gfs-clinical-assets/icon.svg">
     <title>GFS Clinical Record</title>
-    <link rel="stylesheet" href="./gfs-clinical-assets/css/main.css?v=37">
-    <link rel="stylesheet" href="./gfs-clinical-assets/css/arrest-mode.css?v=37">
+    <link rel="stylesheet" href="./gfs-clinical-assets/css/main.css?v=38">
+    <link rel="stylesheet" href="./gfs-clinical-assets/css/arrest-mode.css?v=38">
 </head>
 <body>
     <div id="appRoot" class="app-shell">
@@ -1005,127 +1005,14 @@
                     </div>
                 </section>
 
-                <!-- SPECIAL: BLS ARREST, DRIP RATE & PAEDIATRIC VITALS -->
+                <!-- BLS -->
                 <section id="specialSection" class="panel-card jump-target">
                     <div class="panel-header-inline" style="margin-bottom: 10px; padding-bottom: 6px;">
-                        <h2 class="panel-title">Special</h2>
+                        <h2 class="panel-title">🚨 BLS</h2>
                     </div>
 
-                    <div class="special-subtab-grid" role="tablist" aria-label="Special tools">
-                        <button type="button" id="btnSpecialBls" data-action="select-special-tab" data-val="bls" class="special-subtab-btn" aria-selected="false">🚨 BLS</button>
-                        <button type="button" id="btnSpecialDrip" data-action="select-special-tab" data-val="drip" class="special-subtab-btn" aria-selected="false">💧 Drip Rate</button>
-                        <button type="button" id="btnSpecialPaed" data-action="select-special-tab" data-val="paed" class="special-subtab-btn" aria-selected="false">👶 Paed. Vitals</button>
-                    </div>
-
-                    <!-- Option 1: BLS Arrest Mode -->
-                    <div id="specialPanelBls" class="hidden" style="margin-top: 10px;">
-                        <div class="arrest-mode-root" id="arrest-mode-root" aria-label="Arrest Mode cardiac arrest logger"></div>
-                    </div>
-
-                    <!-- Option 2: IV Drip Rate Reference -->
-                    <div id="specialPanelDrip" class="hidden" style="margin-top: 10px;">
-                        <div class="ref-controls-card">
-                            <div class="ref-ctrl-group">
-                                <span class="ref-ctrl-lbl">Volume to Infuse (mL)</span>
-                                <div class="ref-chip-row" id="dripVolChips">
-                                    <button type="button" data-action="set-drip-vol" data-val="100" class="ref-chip-btn">100 mL</button>
-                                    <button type="button" data-action="set-drip-vol" data-val="250" class="ref-chip-btn">250 mL</button>
-                                    <button type="button" data-action="set-drip-vol" data-val="500" class="ref-chip-btn active">500 mL</button>
-                                    <button type="button" data-action="set-drip-vol" data-val="1000" class="ref-chip-btn">1000 mL</button>
-                                </div>
-                            </div>
-                            <div class="ref-ctrl-group">
-                                <span class="ref-ctrl-lbl">Drip Factor (drops / mL)</span>
-                                <div class="ref-chip-row" id="dripFactorChips">
-                                    <button type="button" data-action="set-drip-factor" data-val="10" class="ref-chip-btn">10</button>
-                                    <button type="button" data-action="set-drip-factor" data-val="15" class="ref-chip-btn">15</button>
-                                    <button type="button" data-action="set-drip-factor" data-val="20" class="ref-chip-btn active">20 (Std)</button>
-                                    <button type="button" data-action="set-drip-factor" data-val="60" class="ref-chip-btn">60 (Micro)</button>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="ref-table-wrap">
-                            <table class="ref-table" id="dripRateTable">
-                                <thead>
-                                    <tr>
-                                        <th>Regime</th>
-                                        <th>Drops / sec</th>
-                                        <th style="text-align: right;">dpm · mL/hr</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="dripRateTableBody"></tbody>
-                            </table>
-                        </div>
-                        <p class="ref-footnote">Preset: 500 mL · Drip Factor 20 gtt/mL (tap above to adjust).</p>
-                    </div>
-
-                    <!-- Option 3: Paediatric Vital Signs Reference -->
-                    <div id="specialPanelPaed" class="hidden" style="margin-top: 10px;">
-                        <div class="ref-table-wrap">
-                            <table class="ref-table">
-                                <thead>
-                                    <tr>
-                                        <th>Age Group</th>
-                                        <th>Est. Wt</th>
-                                        <th>HR (bpm)</th>
-                                        <th>RR (/min)</th>
-                                        <th>SBP (mmHg)</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td><strong>Neonate</strong><br><span class="ref-sub">&lt; 1 mo</span></td>
-                                        <td>3 – 4 kg</td>
-                                        <td>110 – 160</td>
-                                        <td>30 – 60</td>
-                                        <td>60 – 80<br><span class="ref-warn">Hypo &lt; 60</span></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>Infant</strong><br><span class="ref-sub">1 – 12 mo</span></td>
-                                        <td>4 – 10 kg</td>
-                                        <td>100 – 160</td>
-                                        <td>30 – 50</td>
-                                        <td>70 – 90<br><span class="ref-warn">Hypo &lt; 70</span></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>Toddler</strong><br><span class="ref-sub">1 – 2 yrs</span></td>
-                                        <td>10 – 12 kg</td>
-                                        <td>90 – 150</td>
-                                        <td>24 – 40</td>
-                                        <td>75 – 95<br><span class="ref-warn">Hypo &lt; 72–74</span></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>Preschool</strong><br><span class="ref-sub">3 – 5 yrs</span></td>
-                                        <td>14 – 18 kg</td>
-                                        <td>80 – 140</td>
-                                        <td>22 – 34</td>
-                                        <td>80 – 100<br><span class="ref-warn">Hypo &lt; 76–80</span></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>School Age</strong><br><span class="ref-sub">6 – 11 yrs</span></td>
-                                        <td>20 – 30 kg</td>
-                                        <td>70 – 120</td>
-                                        <td>18 – 30</td>
-                                        <td>90 – 110<br><span class="ref-warn">Hypo &lt; 82–92</span></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>Adolescent</strong><br><span class="ref-sub">≥ 12 yrs</span></td>
-                                        <td>&gt; 35 kg</td>
-                                        <td>60 – 100</td>
-                                        <td>12 – 20</td>
-                                        <td>100 – 120<br><span class="ref-warn">Hypo &lt; 90</span></td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="ref-formula-grid">
-                            <div class="ref-formula-item"><strong>Est. Weight (1–10y)</strong><span>(Age + 4) × 2 kg</span></div>
-                            <div class="ref-formula-item"><strong>Min SBP (1–10y)</strong><span>70 + (2 × Age) mmHg</span></div>
-                            <div class="ref-formula-item"><strong>Fluid Bolus (NS)</strong><span>10 – 20 mL/kg</span></div>
-                            <div class="ref-formula-item"><strong>Defibrillation</strong><span>4 J/kg</span></div>
-                            <div class="ref-formula-item"><strong>Uncuffed ETT</strong><span>(Age ÷ 4) + 4 mm</span></div>
-                            <div class="ref-formula-item"><strong>Cuffed ETT</strong><span>(Age ÷ 4) + 3.5 mm</span></div>
-                        </div>
+                    <div id="specialPanelBls">
+                        <div class="arrest-mode-root" id="arrest-mode-root" aria-label="BLS logger"></div>
                     </div>
                 </section>
                 </div>
@@ -1300,10 +1187,9 @@
                 <span class="side-tab-code">P4</span>
                 <span class="side-tab-name">Handover</span>
             </button>
-            <button type="button" role="tab" id="sideTabSpecial" data-action="set-part-tab" data-val="special" class="side-tab-btn side-tab-special" aria-selected="false" title="Special: BLS, Drip Rate & Paediatric Vitals">
+            <button type="button" role="tab" id="sideTabSpecial" data-action="set-part-tab" data-val="special" class="side-tab-btn side-tab-special" aria-selected="false" title="BLS">
                 <span class="side-tab-dot" id="tabDotSpecial"></span>
-                <span class="side-tab-code">SP</span>
-                <span class="side-tab-name">Special</span>
+                <span class="side-tab-code">BLS</span>
             </button>
             <button type="button" role="tab" id="sideTabAll" data-action="set-part-tab" data-val="all" class="side-tab-btn side-tab-all" aria-selected="false" title="Show all parts">
                 <span class="side-tab-code">ALL</span>
@@ -1442,8 +1328,8 @@
         </div>
     </div>
 
-    <script src="./gfs-clinical-assets/vendor/qrcode.min.js?v=37"></script>
-    <script src="./gfs-clinical-assets/js/app.js?v=37"></script>
-    <script src="./gfs-clinical-assets/js/arrest-mode.js?v=37"></script>
+    <script src="./gfs-clinical-assets/vendor/qrcode.min.js?v=38"></script>
+    <script src="./gfs-clinical-assets/js/app.js?v=38"></script>
+    <script src="./gfs-clinical-assets/js/arrest-mode.js?v=38"></script>
 </body>
 </html>
