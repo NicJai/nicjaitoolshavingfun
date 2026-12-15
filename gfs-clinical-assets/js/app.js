@@ -2665,7 +2665,7 @@
 
             const tracks = (rep && Array.isArray(rep.tracks)) ? rep.tracks : [];
             if (events.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#94a3b8;font-style:italic;">No BLS arrest events recorded yet.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#94a3b8;font-style:italic;">No BLS events recorded yet.</td></tr>';
             } else {
                 let rowsHtml = '';
                 tracks.forEach((tr) => {
@@ -3049,7 +3049,7 @@
             const rep = (window.ArrestMode && typeof window.ArrestMode.getReport === 'function') ? window.ArrestMode.getReport() : null;
             if (rep && rep.events && rep.events.length > 0) {
                 const s = rep.summary;
-                tList.push('BLS Arrest (' + (s.status || '').toUpperCase() + '): CPR ' + s.totalCprDuration +
+                tList.push('BLS (' + (s.status || '').toUpperCase() + '): CPR ' + s.totalCprDuration +
                     ', Shocks: ' + s.totalShocks + ', Adrenaline: ' + (s.totalAdrenaline || 0) +
                     (s.roscTimes && s.roscTimes.length ? ', ROSC @ ' + s.roscTimes.join(', ') : ''));
             }

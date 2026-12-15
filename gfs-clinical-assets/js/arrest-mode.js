@@ -415,7 +415,7 @@ window.ArrestModeConfig = {
 
   function reportText(r) {
     var L = [];
-    L.push('BLS CARDIAC ARREST EVENT LOG');
+    L.push('BLS EVENT LOG');
     L.push('Date: ' + r.date + '   Generated: ' + r.generatedTime);
     L.push('');
     L.push('SUMMARY');

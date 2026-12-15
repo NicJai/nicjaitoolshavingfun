@@ -683,7 +683,7 @@
                     ['Injuries', Array.isArray(d.in) && d.in.length ? d.in.join(' ; ') : '—', true],
                     ['Trauma Equipment', Array.isArray(d.tr) && d.tr.length ? d.tr.join(' ; ') : '—', false],
                     ['Medications', Array.isArray(d.dr) && d.dr.length ? d.dr.join(' ; ') : '—', false],
-                    ['BLS Arrest Summary', blsStr || '—', true, true]
+                    ['BLS Summary', blsStr || '—', true, true]
                 ];
                 el('decodedDetailGrid').innerHTML = cells.map(([k, v, full, mono]) =>
                     '<div class="kv' + (full ? ' full' : '') + '">' +
