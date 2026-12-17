@@ -11,8 +11,8 @@
     <link rel="manifest" href="./gfs-clinical-manifest.json">
     <link rel="apple-touch-icon" href="./gfs-clinical-assets/icon.svg">
     <title>GFS Clinical Record</title>
-    <link rel="stylesheet" href="./gfs-clinical-assets/css/main.css?v=39">
-    <link rel="stylesheet" href="./gfs-clinical-assets/css/arrest-mode.css?v=39">
+    <link rel="stylesheet" href="./gfs-clinical-assets/css/main.css?v=40">
+    <link rel="stylesheet" href="./gfs-clinical-assets/css/arrest-mode.css?v=40">
 </head>
 <body>
     <div id="appRoot" class="app-shell">
@@ -26,6 +26,7 @@
                     <span id="autoSaveText">Auto-saved</span>
                 </div>
                 <span id="liveClock" class="clock-pill">--:-- HRS</span>
+                <button type="button" id="btnToggleTheme" data-action="toggle-theme" class="theme-toggle-btn" aria-pressed="false" title="Toggle Day / Night Mode">🌙 Night</button>
                 <button type="button" id="btnTogglePreview" data-action="toggle-portrait-preview" class="preview-toggle-btn" aria-pressed="false" title="Toggle Live Clinical Record Preview">📄 Preview</button>
                 <button type="button" id="btnHeaderClear" data-action="open-clear-modal" class="header-clear-btn" title="Clear All Records">🗑️ Clear</button>
             </div>
@@ -194,6 +195,7 @@
                 <section id="part3Section" class="panel-card jump-target">
                     <div class="panel-header-inline">
                         <h2 class="panel-title">Part 2: Vital Signs Input</h2>
+                        <button type="button" id="btnCopyLastVitals" data-action="copy-last-vitals" class="copy-last-vitals-btn hidden" title="Copy latest logged vitals into form">📋 Copy Last</button>
                     </div>
 
                     <div id="pediRefBanner" class="pedi-ref-banner hidden">
@@ -1354,8 +1356,8 @@
         </div>
     </div>
 
-    <script src="./gfs-clinical-assets/vendor/qrcode.min.js?v=39"></script>
-    <script src="./gfs-clinical-assets/js/app.js?v=39"></script>
-    <script src="./gfs-clinical-assets/js/arrest-mode.js?v=39"></script>
+    <script src="./gfs-clinical-assets/vendor/qrcode.min.js?v=40"></script>
+    <script src="./gfs-clinical-assets/js/app.js?v=40"></script>
+    <script src="./gfs-clinical-assets/js/arrest-mode.js?v=40"></script>
 </body>
 </html>

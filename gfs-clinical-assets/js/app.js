@@ -540,21 +540,31 @@
         const THEME_KEY = 'gfs_clinical_theme_v1';
 
         function applyThemeMode(mode) {
-            const isDay = mode === 'day';
+            const isNight = mode === 'night';
+            const isDay = !isNight;
             document.documentElement.classList.toggle('day-mode', isDay);
             const btn = el('btnToggleTheme');
             if (btn) {
-                btn.setAttribute('aria-pressed', isDay ? 'true' : 'false');
+                btn.setAttribute('aria-pressed', isNight ? 'true' : 'false');
                 btn.innerHTML = isDay ? '🌙 Night' : '☀️ Day';
             }
             const statusMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
             if (statusMeta) {
                 statusMeta.setAttribute('content', isDay ? 'default' : 'black-translucent');
             }
+            const themeMeta = document.querySelector('meta[name="theme-color"]');
+            if (themeMeta) {
+                themeMeta.setAttribute('content', isDay ? '#f8fafc' : '#0f172a');
+            }
         }
 
         function initThemeMode() {
-            document.documentElement.classList.add('day-mode');
+            let saved = 'day';
+            try {
+                const v = localStorage.getItem(THEME_KEY);
+                if (v === 'night' || v === 'day') saved = v;
+            } catch (e) {}
+            applyThemeMode(saved);
         }
 
         function syncAppViewportHeight() {
@@ -796,6 +806,7 @@
             renderTraumaReport();
             renderMedicalReport();
             updateSideTabIndicators();
+            updateCopyLastVitalsBtn();
         }
 
         /* 6. BODY SVG */
@@ -2080,6 +2091,56 @@
             el('editBanner').classList.add('hidden');
             el('btnCancelVitalsInline').classList.add('hidden');
             el('btnSubmitVitals').innerHTML = '<span>➕ Add Vital Signs to Flowsheet</span>';
+            updateCopyLastVitalsBtn();
+        }
+
+        function updateCopyLastVitalsBtn() {
+            const btn = el('btnCopyLastVitals');
+            if (!btn) return;
+            const canCopy = state.rowsData.length > 0 && ui.editingVitalsIdx === null;
+            btn.classList.toggle('hidden', !canCopy);
+            if (canCopy) {
+                const last = state.rowsData[state.rowsData.length - 1];
+                btn.innerText = last && last.time ? ('📋 Copy Last (' + last.time + ')') : '📋 Copy Last';
+            }
+        }
+
+        function copyLastVitalsToForm() {
+            if (!state.rowsData.length) return;
+            const r = state.rowsData[state.rowsData.length - 1];
+            ui.editingVitalsIdx = null;
+            el('vitalTime').value = '';
+            el('sys').value = r.sysRaw !== undefined ? r.sysRaw : '';
+            el('dia').value = r.diaRaw !== undefined ? r.diaRaw : '';
+            el('hr').value = r.hrNum !== null && r.hrNum !== undefined ? String(r.hrNum) : '';
+            el('spo2').value = r.spo2Num !== null && r.spo2Num !== undefined ? String(r.spo2Num) : '';
+
+            const parsedO2 = parseStoredO2(r);
+            el('o2Equip').value = parsedO2.equip;
+            syncO2FlowDropdown(parsedO2.equip, parsedO2.flow);
+
+            el('rr').value = (r.rr && r.rr !== '-') ? r.rr : '';
+
+            ui.selectedAvpu = (r.avpu && r.avpu !== '-') ? r.avpu : '';
+            ui.airwayPatent = r.airwayPatent || '';
+            ui.airwayAdjunct = r.airwayAdjunct || '';
+            ui.airwayAdjunctSize = r.airwayAdjunctSize || '';
+            ui.gcsEye = r.gcsEye !== undefined ? r.gcsEye : null;
+            ui.gcsVerbal = r.gcsVerbal !== undefined ? r.gcsVerbal : null;
+            ui.gcsMotor = r.gcsMotor !== undefined ? r.gcsMotor : null;
+            ui.gcsPickedInSession = { E: false, V: false, M: false };
+            el('gcsCustomInput').value = r.gcsCustom || '';
+
+            ui.pulseQual = Array.isArray(r.hrQual) ? r.hrQual.slice() : [];
+            ui.breathQual = Array.isArray(r.rrQual) ? r.rrQual.slice() : [];
+            ui.perfusionQual = Array.isArray(r.perfQual) ? r.perfQual.slice() : [];
+            updateQualityButtons();
+
+            updateAvpuUI();
+            updateAirwayUI();
+            updateGcsUI();
+            updateCopyLastVitalsBtn();
+            showToast('Copied vitals from ' + (r.time || 'last set') + ' — adjust & tap Log');
         }
 
         function submitVitalsRow() {
@@ -2253,6 +2314,7 @@
 
             setActivePartTab('part3', false);
             renderVitalsTable();
+            updateCopyLastVitalsBtn();
             el('part3Section').scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
@@ -3682,6 +3744,16 @@
             const idx = btn.hasAttribute('data-idx') ? Number(btn.getAttribute('data-idx')) : -1;
 
             switch (action) {
+                case 'toggle-theme': {
+                    const next = document.documentElement.classList.contains('day-mode') ? 'night' : 'day';
+                    try { localStorage.setItem(THEME_KEY, next); } catch (err) {}
+                    applyThemeMode(next);
+                    showToast(next === 'night' ? '🌙 Night Mode' : '☀️ Day Mode');
+                    break;
+                }
+                case 'copy-last-vitals':
+                    copyLastVitalsToForm();
+                    break;
                 case 'toggle-portrait-preview':
                     setPortraitPreviewMode(!document.body.classList.contains('portrait-preview-open'));
                     break;
