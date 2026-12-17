@@ -1093,7 +1093,10 @@
                 if (!box) return;
                 let html = '';
                 for (let s = 1; s <= 8; s++) {
-                    html += '<button type="button" data-action="set-pupil-size" data-eye="' + eye + '" data-val="' + s + '" class="pupil-size-btn">' + s + '</button>';
+                    const px = (s * 2.5 + 0.5).toFixed(1);
+                    html += '<button type="button" data-action="set-pupil-size" data-eye="' + eye + '" data-val="' + s + '" class="pupil-size-btn">' +
+                        '<span class="pupil-gauge-slot"><span class="pupil-gauge-dot" style="width:' + px + 'px;height:' + px + 'px;"></span></span>' +
+                        '<span class="pupil-size-num">' + s + '</span></button>';
                 }
                 box.innerHTML = html;
             });
@@ -1401,6 +1404,37 @@
             el('pupilRightReadout').innerText = (ui.pupilRSize !== null || ui.pupilRReact)
                 ? ((ui.pupilRSize !== null ? ui.pupilRSize + 'mm ' : '') + (ui.pupilRReact ? '(' + ui.pupilRReact + ')' : ''))
                 : '—';
+
+            const updateEyeVisual = (svgId, metaId, size, react) => {
+                const svgCircle = el(svgId);
+                if (svgCircle) {
+                    if (size !== null && size !== undefined) {
+                        svgCircle.setAttribute('r', (size * 2.6).toFixed(1));
+                        svgCircle.classList.remove('unset');
+                    } else {
+                        svgCircle.setAttribute('r', '7.8');
+                        svgCircle.classList.add('unset');
+                    }
+                }
+                const metaEl = el(metaId);
+                if (metaEl) {
+                    if (size === null && !react) {
+                        metaEl.innerHTML = 'Not set';
+                    } else {
+                        const szHtml = size !== null ? ('<span>' + size + 'mm</span>') : '<span>?mm</span>';
+                        let rHtml = '';
+                        if (react === '+') rHtml = '<span class="pupil-react-tag brisk">Brisk +</span>';
+                        else if (react === '±') rHtml = '<span class="pupil-react-tag sluggish">Sluggish ±</span>';
+                        else if (react === '-') rHtml = '<span class="pupil-react-tag fixed">Fixed -</span>';
+                        metaEl.innerHTML = szHtml + rHtml;
+                    }
+                }
+            };
+            updateEyeVisual('pupilSvgL', 'pupilVisMetaL', ui.pupilLSize, ui.pupilLReact);
+            updateEyeVisual('pupilSvgR', 'pupilVisMetaR', ui.pupilRSize, ui.pupilRReact);
+
+            const aniso = ui.pupilLSize !== null && ui.pupilRSize !== null && Math.abs(ui.pupilLSize - ui.pupilRSize) >= 2;
+            if (el('pupilAnisoBadge')) el('pupilAnisoBadge').classList.toggle('hidden', !aniso);
 
             const summary = formatPupilSummary();
             const pill = el('pupilStatusPill');

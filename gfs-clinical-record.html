@@ -11,8 +11,8 @@
     <link rel="manifest" href="./gfs-clinical-manifest.json">
     <link rel="apple-touch-icon" href="./gfs-clinical-assets/icon.svg">
     <title>GFS Clinical Record</title>
-    <link rel="stylesheet" href="./gfs-clinical-assets/css/main.css?v=38">
-    <link rel="stylesheet" href="./gfs-clinical-assets/css/arrest-mode.css?v=38">
+    <link rel="stylesheet" href="./gfs-clinical-assets/css/main.css?v=39">
+    <link rel="stylesheet" href="./gfs-clinical-assets/css/arrest-mode.css?v=39">
 </head>
 <body>
     <div id="appRoot" class="app-shell">
@@ -470,6 +470,32 @@
                                 <button type="button" data-action="pupil-preset" data-val="uni-l" class="preset-btn">Unilateral Dilated (L)</button>
                                 <button type="button" data-action="pupil-preset" data-val="uni-r" class="preset-btn">Unilateral Dilated (R)</button>
                                 <button type="button" data-action="pupil-preset" data-val="bilateral" class="preset-btn">Bilateral Dilated 6mm -/-</button>
+                            </div>
+
+                            <div id="pupilVisualStage" class="pupil-visual-stage" aria-label="Live pupil size and reactivity illustration">
+                                <div class="pupil-vis-eye">
+                                    <span class="pupil-vis-lbl">LEFT (L)</span>
+                                    <svg class="pupil-eye-svg" viewBox="0 0 120 66" aria-hidden="true">
+                                        <path d="M 8 33 Q 60 -2 112 33 Q 60 68 8 33 Z" fill="#f8fafc" stroke="#64748b" stroke-width="2.2"/>
+                                        <circle cx="60" cy="33" r="24" fill="#38bdf8" fill-opacity="0.32" stroke="#0284c7" stroke-width="1.6"/>
+                                        <circle id="pupilSvgL" cx="60" cy="33" r="7.8" class="pupil-core unset"/>
+                                        <circle cx="53" cy="26" r="2.3" fill="rgba(255,255,255,0.78)"/>
+                                    </svg>
+                                    <div id="pupilVisMetaL" class="pupil-vis-meta">Not set</div>
+                                </div>
+                                <div class="pupil-vis-center">
+                                    <div id="pupilAnisoBadge" class="pupil-aniso-badge hidden">⚠️ Unequal</div>
+                                </div>
+                                <div class="pupil-vis-eye">
+                                    <span class="pupil-vis-lbl">RIGHT (R)</span>
+                                    <svg class="pupil-eye-svg" viewBox="0 0 120 66" aria-hidden="true">
+                                        <path d="M 8 33 Q 60 -2 112 33 Q 60 68 8 33 Z" fill="#f8fafc" stroke="#64748b" stroke-width="2.2"/>
+                                        <circle cx="60" cy="33" r="24" fill="#38bdf8" fill-opacity="0.32" stroke="#0284c7" stroke-width="1.6"/>
+                                        <circle id="pupilSvgR" cx="60" cy="33" r="7.8" class="pupil-core unset"/>
+                                        <circle cx="53" cy="26" r="2.3" fill="rgba(255,255,255,0.78)"/>
+                                    </svg>
+                                    <div id="pupilVisMetaR" class="pupil-vis-meta">Not set</div>
+                                </div>
                             </div>
 
                             <div class="pupil-eye-grid">
@@ -1328,8 +1354,8 @@
         </div>
     </div>
 
-    <script src="./gfs-clinical-assets/vendor/qrcode.min.js?v=38"></script>
-    <script src="./gfs-clinical-assets/js/app.js?v=38"></script>
-    <script src="./gfs-clinical-assets/js/arrest-mode.js?v=38"></script>
+    <script src="./gfs-clinical-assets/vendor/qrcode.min.js?v=39"></script>
+    <script src="./gfs-clinical-assets/js/app.js?v=39"></script>
+    <script src="./gfs-clinical-assets/js/arrest-mode.js?v=39"></script>
 </body>
 </html>
