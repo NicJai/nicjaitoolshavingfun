@@ -2143,6 +2143,15 @@
             showToast('Copied vitals from ' + (r.time || 'last set') + ' — adjust & tap Log');
         }
 
+        function formatAirwayDisplay(patent, adjunct, adjunctSize) {
+            if (patent === 'Yes') return 'Patent';
+            if (patent === 'No') {
+                if (adjunct === 'I-Gel' && adjunctSize) return 'I-Gel Size ' + adjunctSize;
+                return adjunct || 'Not Patent';
+            }
+            return '-';
+        }
+
         function submitVitalsRow() {
             const timeRaw = el('vitalTime').value.trim();
             const sys = el('sys').value.trim();
@@ -2201,16 +2210,7 @@
                              (ui.gcsMotor !== null ? 'M' + ui.gcsMotor : 'M–');
             }
 
-            let airwayDisplay = '-';
-            if (ui.airwayPatent === 'Yes') {
-                airwayDisplay = 'Patent (Yes)';
-            } else if (ui.airwayPatent === 'No') {
-                if (ui.airwayAdjunct === 'I-Gel' && ui.airwayAdjunctSize) {
-                    airwayDisplay = 'No (I-Gel Size ' + ui.airwayAdjunctSize + ')';
-                } else {
-                    airwayDisplay = ui.airwayAdjunct ? ('No (' + ui.airwayAdjunct + ')') : 'No';
-                }
-            }
+            const airwayDisplay = formatAirwayDisplay(ui.airwayPatent, ui.airwayAdjunct, ui.airwayAdjunctSize);
 
             const row = {
                 time: timeStr,
@@ -2880,7 +2880,7 @@
                     neuroHtml += '<div style="font-size:0.68rem;color:#475569;margin-top:2px;">Pupils: ' + escapeHtml(r.pupilSummary) + '</div>';
                 }
 
-                const airwayText = r.airwayDisplay || (r.airwayPatent === 'Yes' ? 'Patent (Yes)' : (r.airwayPatent === 'No' ? (r.airwayAdjunct ? 'No (' + r.airwayAdjunct + ')' : 'No') : '-'));
+                const airwayText = r.airwayPatent ? formatAirwayDisplay(r.airwayPatent, r.airwayAdjunct, r.airwayAdjunctSize) : (r.airwayDisplay || '-');
                 const o2Label = r.o2Equip ? formatO2Combined(r.o2Equip, r.o2Flow) : (r.o2 || 'RA');
                 const spo2Html = escapeHtml(r.spo2) + ' (' + escapeHtml(o2Label) + ')';
                 const perfList = Array.isArray(r.perfQual) ? r.perfQual : [];
@@ -3194,7 +3194,7 @@
             if (r.time && r.time !== '-') o.t = r.time;
             if (r.avpu && r.avpu !== '-') o.avpu = r.avpu;
             if (r.gcsDisplay && r.gcsDisplay !== '-') o.gcs = r.gcsDisplay;
-            const air = r.airwayDisplay || (r.airwayPatent ? (r.airwayPatent === 'Yes' ? 'Patent' : (r.airwayAdjunct ? 'No (' + r.airwayAdjunct + ')' : 'No')) : '');
+            const air = r.airwayPatent ? formatAirwayDisplay(r.airwayPatent, r.airwayAdjunct, r.airwayAdjunctSize) : (r.airwayDisplay || '');
             if (air && air !== '-') o.air = air;
             if (r.bpDisplay && r.bpDisplay !== '-') o.bp = r.bpDisplay;
             if (r.hr && r.hr !== '-') o.hr = r.hr;
