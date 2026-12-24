@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HK NOTAM-C Map</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #090d16;
+    }
+
+    #hkMap {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: #0b1120;
+    }
+
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+      background: rgba(15, 23, 42, 0.96) !important;
+      color: #f1f5f9 !important;
+      border: 1px solid rgba(51, 65, 85, 0.9);
+      border-radius: 0.75rem !important;
+      box-shadow: 0 16px 28px -6px rgba(0, 0, 0, 0.65) !important;
+    }
+
+    .leaflet-popup-content {
+      margin: 12px 14px !important;
+      font-family: 'Inter', sans-serif !important;
+      min-width: 220px;
+    }
+
+    .leaflet-popup-close-button {
+      color: #94a3b8 !important;
+      padding: 6px 8px !important;
+    }
+
+    .leaflet-control-layers,
+    .leaflet-control-zoom a {
+      background: rgba(15, 23, 42, 0.92) !important;
+      color: #e2e8f0 !important;
+      border-color: rgba(51, 65, 85, 0.8) !important;
+    }
+
+    .leaflet-control-layers {
+      border-radius: 0.6rem !important;
+      font-family: 'Inter', sans-serif !important;
+      font-size: 12px !important;
+    }
+
+    .notam-tip {
+      background: rgba(15, 23, 42, 0.95) !important;
+      border: 1px solid rgba(96, 165, 250, 0.55) !important;
+      color: #dbeafe !important;
+      border-radius: 0.4rem !important;
+      padding: 2px 7px !important;
+      font-family: 'JetBrains Mono', monospace !important;
+      font-size: 11px !important;
+    }
+
+    .thin-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.55); border-radius: 9999px; }
+  </style>
+</head>
+<body class="text-slate-100 antialiased flex flex-col md:flex-row h-screen w-screen overflow-hidden select-none">
+
+  <!-- Minimal Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none max-w-xs w-full px-3 md:px-0"></div>
+
+  <!-- Mobile Drawer Button -->
+  <button
+    type="button"
+    onclick="toggleMobileSidebar()"
+    class="md:hidden fixed bottom-12 right-4 z-[1050] bg-slate-900/95 border border-slate-700 text-slate-100 text-xs font-semibold px-3.5 py-2.5 rounded-full shadow-xl flex items-center gap-2"
+  >
+    <span>NOTAM-C</span>
+    <span id="mobileBadgeCount" class="font-mono text-blue-400">(0 / 0)</span>
+  </button>
+
+  <!-- LEFT MINIMALIST NOTAM SIDEBAR -->
+  <aside
+    id="sidebar"
+    class="fixed inset-y-0 left-0 z-[1040] w-full sm:w-[360px] md:w-[370px] md:static bg-slate-950 border-r border-slate-800/90 flex flex-col h-full transform -translate-x-full md:translate-x-0 transition-transform duration-200"
+  >
+    <!-- Header -->
+    <div class="px-4 py-3 border-b border-slate-800/90 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+        <h1 class="text-sm font-semibold tracking-tight text-white">HK NOTAM-C</h1>
+        <span id="notamRatio" class="font-mono text-xs text-blue-300">(0 / 0)</span>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <span id="hktClock" class="text-xs font-mono text-slate-400">--:-- HKT</span>
+        <button type="button" onclick="toggleMobileSidebar(false)" class="md:hidden text-slate-400 hover:text-white p-1" aria-label="Close">
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <!-- Filter Controls -->
+    <div class="px-3.5 pt-3 pb-2.5 border-b border-slate-800/80 space-y-2 shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <div class="grid grid-cols-5 gap-0.5 bg-slate-900 p-0.5 rounded-lg border border-slate-800 text-[10.5px] flex-1">
+          <button
+            id="filterLiveBtn"
+            type="button"
+            onclick="setScopeFilter('live')"
+            class="py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors"
+          >
+            Live
+          </button>
+          <button
+            id="filterTodayBtn"
+            type="button"
+            onclick="setScopeFilter('today')"
+            class="py-1 rounded-md font-medium bg-slate-800 text-white transition-colors"
+          >
+            Today
+          </button>
+          <button
+            id="filterTmrBtn"
+            type="button"
+            onclick="setScopeFilter('tmr')"
+            class="py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors"
+          >
+            Tmr
+          </button>
+          <button
+            id="filterCompareBtn"
+            type="button"
+            onclick="setScopeFilter('compare')"
+            class="py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors"
+            title="Compare Today vs Tomorrow"
+          >
+            vs Tmr
+          </button>
+          <button
+            id="filterAllBtn"
+            type="button"
+            onclick="setScopeFilter('all')"
+            class="py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors"
+          >
+            All
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onclick="toggleManualNotamPaste()"
+          class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] text-blue-300 shrink-0"
+          title="Paste raw Series-C NOTAM text"
+        >
+          + Paste
+        </button>
+      </div>
+
+      <!-- Optional Manual NOTAM-C Paste Fallback -->
+      <div id="manualNotamBox" class="hidden space-y-1.5 pt-1">
+        <textarea
+          id="manualNotamInput"
+          rows="3"
+          placeholder="Paste Series-C NOTAM text from notam.ais.gov.hk..."
+          class="w-full bg-slate-900 border border-slate-800 focus:border-blue-500/70 rounded-lg p-2 text-[11px] font-mono text-slate-200 placeholder-slate-500 focus:outline-none resize-none select-text"
+        ></textarea>
+        <div class="flex justify-end gap-1.5">
+          <button type="button" onclick="toggleManualNotamPaste(false)" class="px-2 py-1 text-[11px] text-slate-400">Cancel</button>
+          <button type="button" onclick="handleManualNotamImport()" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-medium">Import</button>
+        </div>
+      </div>
+
+      <!-- HKT Time Preview -->
+      <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-0.5 bg-slate-900 p-0.5 rounded-lg border border-slate-800 text-[10.5px] shrink-0">
+          <button id="previewNowBtn" type="button" onclick="setPreviewOffset(null)" class="px-2 py-1 rounded-md font-medium bg-slate-800 text-white transition-colors">Now</button>
+          <button id="preview1hBtn" type="button" onclick="setPreviewOffset(60)" class="px-1.5 py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors">+1h</button>
+          <button id="preview2hBtn" type="button" onclick="setPreviewOffset(120)" class="px-1.5 py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors">+2h</button>
+          <button id="preview4hBtn" type="button" onclick="setPreviewOffset(240)" class="px-1.5 py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors">+4h</button>
+        </div>
+        <input
+          type="datetime-local"
+          id="previewTimeInput"
+          onchange="setPreviewCustomHkt(this.value)"
+          title="Preview at custom HKT date & time"
+          class="min-w-0 flex-1 bg-slate-900 border border-slate-800 focus:border-amber-500/60 rounded-lg px-2 py-1 text-[10.5px] font-mono text-slate-300 focus:outline-none [color-scheme:dark]"
+        />
+      </div>
+
+      <input
+        type="text"
+        id="searchInput"
+        oninput="renderSidebarList()"
+        placeholder="Filter NOTAM..."
+        class="w-full bg-slate-900/80 border border-slate-800 focus:border-slate-600 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none select-text"
+      />
+    </div>
+
+    <!-- Scrollable Minimalist List -->
+    <div id="listContainer" class="flex-1 overflow-y-auto thin-scroll p-3 space-y-2"></div>
+
+    <!-- Minimal Footer -->
+    <div class="px-3.5 py-2.5 border-t border-slate-800/90 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
+      <span id="todayDateLabel" class="font-mono text-[10.5px] text-slate-400">Today HKT</span>
+      <span id="notamSyncStatus" class="font-mono text-[10px] text-slate-500 truncate max-w-[190px]">Ready</span>
+    </div>
+  </aside>
+
+  <!-- RIGHT MAP WORKSPACE -->
+  <main class="relative flex-1 h-full w-full overflow-hidden">
+    <!-- Minimal Floating Top-Left Action Pill -->
+    <div class="absolute top-3 left-3 z-[1000] flex items-center gap-1.5">
+      <button
+        type="button"
+        id="btnSyncNotamC"
+        onclick="fetchSeriesCNotams()"
+        class="bg-slate-950/92 hover:bg-slate-900 backdrop-blur-md border border-blue-500/45 text-blue-200 text-xs font-medium px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-1.5 transition-colors"
+      >
+        <svg id="syncIcon" class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+        <span id="syncLabel">Fetch NOTAM-C</span>
+      </button>
+
+      <button
+        type="button"
+        onclick="resetMapView()"
+        class="bg-slate-950/92 hover:bg-slate-900 backdrop-blur-md border border-slate-700/80 text-slate-300 text-xs px-2.5 py-1.5 rounded-lg shadow-lg transition-colors"
+        title="Reset to Hong Kong overview"
+      >
+        HK
+      </button>
+    </div>
+
+    <!-- Leaflet Map -->
+    <div id="hkMap"></div>
+
+    <!-- Minimal Cursor Coordinate Readout -->
+    <div class="absolute bottom-3 left-3 z-[1000] bg-slate-950/90 backdrop-blur-md border border-slate-800 rounded-lg px-2.5 py-1 font-mono text-[11px] text-slate-300 flex items-center gap-2 pointer-events-none">
+      <span id="cursorDD">22.33500, 114.14000</span>
+      <span class="text-slate-600">·</span>
+      <span id="cursorUTM" class="text-blue-300">50Q KK 0565 7280</span>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. HONG KONG GAZETTEER & SEEDED SERIES-C NOTAMS
+     * ============================================================================
+     */
+    const HK_LANDMARKS = [
+      { names: ['harbour city', 'ocean terminal', 'canton road', '海港城'], lat: 22.2960, lng: 114.1683, radius: 250 },
+      { names: ['tsim sha tsui', 'tst', 'avenue of stars', '尖沙咀'], lat: 22.2948, lng: 114.1722, radius: 300 },
+      { names: ['west kowloon', 'wkcd', 'm+', 'xiqu', '西九'], lat: 22.3015, lng: 114.1565, radius: 350 },
+      { names: ['icc', 'elements', '九龍站'], lat: 22.3034, lng: 114.1602, radius: 250 },
+      { names: ['victoria harbour', '維港'], lat: 22.2915, lng: 114.1680, radius: 500 },
+      { names: ['central', 'ifc', 'ferry pier', '中環'], lat: 22.2855, lng: 114.1588, radius: 300 },
+      { names: ['the henderson', 'murray road', '美利道'], lat: 22.2803, lng: 114.1622, radius: 150 },
+      { names: ['admiralty', 'tamar', '金鐘'], lat: 22.2809, lng: 114.1656, radius: 250 },
+      { names: ['wan chai', 'hkcec', '灣仔', '會展'], lat: 22.2833, lng: 114.1731, radius: 300 },
+      { names: ['causeway bay', 'victoria park', '銅鑼灣'], lat: 22.2825, lng: 114.1885, radius: 300 },
+      { names: ['happy valley', '跑馬地'], lat: 22.2725, lng: 114.1823, radius: 300 },
+      { names: ['the peak', 'victoria peak', '山頂'], lat: 22.2759, lng: 114.1455, radius: 300 },
+      { names: ['kennedy town', '堅尼地城'], lat: 22.2830, lng: 114.1275, radius: 250 },
+      { names: ['cyberport', 'pok fu lam', '數碼港'], lat: 22.2618, lng: 114.1304, radius: 300 },
+      { names: ['aberdeen', 'ocean park', 'wong chuk hang', '香港仔', '海洋公園'], lat: 22.2467, lng: 114.1757, radius: 400 },
+      { names: ['repulse bay', 'deep water bay', '淺水灣'], lat: 22.2366, lng: 114.1972, radius: 350 },
+      { names: ['stanley', '赤柱'], lat: 22.2185, lng: 114.2128, radius: 350 },
+      { names: ['shek o', '石澳'], lat: 22.2307, lng: 114.2518, radius: 400 },
+      { names: ['north point', 'quarry bay', 'taikoo', '北角', '鰂魚涌'], lat: 22.2889, lng: 114.2116, radius: 300 },
+      { names: ['shau kei wan', 'sai wan ho', '筲箕灣'], lat: 22.2801, lng: 114.2292, radius: 300 },
+      { names: ['chai wan', 'siu sai wan', '柴灣'], lat: 22.2647, lng: 114.2371, radius: 350 },
+      { names: ['hung hom', 'whampoa', '紅磡'], lat: 22.3031, lng: 114.1826, radius: 300 },
+      { names: ['jordan', 'yau ma tei', '佐敦', '油麻地'], lat: 22.3082, lng: 114.1715, radius: 250 },
+      { names: ['mong kok', 'prince edward', '旺角'], lat: 22.3193, lng: 114.1694, radius: 250 },
+      { names: ['sham shui po', 'cheung sha wan', 'lai chi kok', '深水埗'], lat: 22.3307, lng: 114.1622, radius: 300 },
+      { names: ['stonecutters island', '昂船洲'], lat: 22.3189, lng: 114.1362, radius: 400 },
+      { names: ['kai tak', 'cruise terminal', '啟德'], lat: 22.3075, lng: 114.2125, radius: 450 },
+      { names: ['kowloon bay', 'kwun tong', '觀塘', '九龍灣'], lat: 22.3122, lng: 114.2251, radius: 300 },
+      { names: ['wong tai sin', 'diamond hill', '黃大仙'], lat: 22.3429, lng: 114.1932, radius: 350 },
+      { names: ['kowloon tong', '九龍塘'], lat: 22.3372, lng: 114.1762, radius: 300 },
+      { names: ['kwai chung', 'tsing yi', '葵涌', '青衣'], lat: 22.3456, lng: 114.1068, radius: 450 },
+      { names: ['tsuen wan', '荃灣'], lat: 22.3707, lng: 114.1135, radius: 350 },
+      { names: ['sham tseng', 'tsing ma', '深井', '青馬'], lat: 22.3667, lng: 114.0617, radius: 450 },
+      { names: ['tuen mun', 'gold coast', '屯門'], lat: 22.3916, lng: 113.9725, radius: 450 },
+      { names: ['yuen long', 'kam tin', '元朗', '錦田'], lat: 22.4445, lng: 114.0222, radius: 500 },
+      { names: ['tin shui wai', 'wetland park', 'lau fau shan', '天水圍', '流浮山'], lat: 22.4678, lng: 114.0046, radius: 500 },
+      { names: ['ha tsuen', 'hung shui kiu', 'deep bay', 'shenzhen bay', '廈村', '深圳灣'], lat: 22.4455, lng: 113.9861, radius: 500 },
+      { names: ['sheung shui', 'fanling', 'lok ma chau', '上水', '粉嶺'], lat: 22.5015, lng: 114.1277, radius: 500 },
+      { names: ['ta kwu ling', 'sha tau kok', '打鼓嶺', '沙頭角'], lat: 22.5364, lng: 114.1618, radius: 500 },
+      { names: ['san wai', 'tai ling', '新圍', '大嶺'], lat: 22.5170, lng: 114.1480, radius: 1200 },
+      { names: ['vhd5', 'd5', 'tsing shan', 'castle peak', '青山'], lat: 22.4167, lng: 113.9500, radius: 4500 },
+      { names: ['sai wan', 'sai ying pun', 'sheung wan', '西環', '西營盤'], lat: 22.2856, lng: 114.1408, radius: 400 },
+      { names: ['tai po', 'science park', 'pak shek kok', '大埔', '科學園'], lat: 22.4508, lng: 114.1642, radius: 450 },
+      { names: ['sha tin', 'fo tan', '沙田'], lat: 22.3814, lng: 114.1883, radius: 400 },
+      { names: ['ma on shan', 'wu kai sha', 'shap sze heung', '馬鞍山'], lat: 22.4244, lng: 114.2317, radius: 400 },
+      { names: ['tai mo shan', '大帽山'], lat: 22.4117, lng: 114.1233, radius: 500 },
+      { names: ['sai kung', '西貢'], lat: 22.3814, lng: 114.2705, radius: 500 },
+      { names: ['clear water bay', 'hkust', '清水灣'], lat: 22.3364, lng: 114.2655, radius: 400 },
+      { names: ['tseung kwan o', 'tko', 'lohas park', '將軍澳'], lat: 22.3072, lng: 114.2598, radius: 400 },
+      { names: ['tung chung', '東涌'], lat: 22.2891, lng: 113.9412, radius: 450 },
+      { names: ['disneyland', 'penny s bay', '迪士尼'], lat: 22.3130, lng: 114.0413, radius: 500 },
+      { names: ['discovery bay', '愉景灣'], lat: 22.2952, lng: 114.0148, radius: 400 },
+      { names: ['tai o', 'mui wo', '大澳', '梅窩'], lat: 22.2545, lng: 113.8622, radius: 450 },
+      { names: ['cheung chau', '長洲'], lat: 22.2081, lng: 114.0285, radius: 400 },
+      { names: ['lamma', '南丫島'], lat: 22.2265, lng: 114.1118, radius: 450 },
+      { names: ['peng chau', '坪洲'], lat: 22.2856, lng: 114.0411, radius: 300 }
+    ];
+
+    // Seeded Series-C NOTAMs (live fetch replaces/merges from https://www.notam.ais.gov.hk/)
+    const SEED_SERIES_C = [
+      {
+        id: 'notam-C0495-26',
+        notamNo: 'C0495/26',
+        title: 'BVLOS UAS Ops — Shap Sze Heung, Sai Sa Rd',
+        geometryType: 'polygon',
+        lat: 22.4310,
+        lng: 114.2650,
+        coordinates: [
+          [22.43667, 114.27472], [22.42389, 114.27472], [22.42389, 114.27028],
+          [22.42778, 114.26750], [22.42556, 114.26361], [22.42556, 114.25306], [22.43667, 114.25306]
+        ],
+        upperLimit: '558FT AMSL',
+        validFromUtc: '2026-11-26T01:30:00Z',
+        validToUtc: '2026-11-26T09:00:00Z',
+        dailyWindowsUtc: [{ start: '01:30', end: '09:00' }],
+        dField: '',
+        schedule: 'NOV 26 0130-0900 UTC',
+        rawText: '(C0495/26 NOTAMN Q) VHHK/QWULW/IV/BO /W /000/006/2226N11416E002 A) VHHK B) 2611260130 C) 2611260900 E) UAS OPS (BEYOND VISUAL LINE OF SIGHT) WILL TAKE PLACE AT SHAP SZE HEUNG, SAI SA ROAD AREA (EAST OF MA ON SHAN), NEW TERRITORIES. F) SFC G) 558FT AMSL)'
+      },
+      {
+        id: 'notam-C0493-26',
+        notamNo: 'C0493/26',
+        title: 'BVLOS Cat C SUA — Deep Bay & Ha Tsuen',
+        geometryType: 'polyline',
+        lat: 22.4480,
+        lng: 113.9520,
+        coordinates: [
+          [22.44556, 113.98611], [22.45111, 113.97833], [22.45972, 113.97306],
+          [22.45528, 113.95861], [22.43889, 113.90528], [22.43083, 113.90167], [22.42722, 113.90889]
+        ],
+        upperLimit: '558FT AMSL',
+        validFromUtc: '2026-11-23T02:00:00Z',
+        validToUtc: '2026-12-31T09:00:00Z',
+        dailyWindowsUtc: [{ start: '02:00', end: '09:00' }],
+        dField: 'DLY 0200-0900',
+        schedule: 'DLY 0200-0900 UTC',
+        rawText: '(C0493/26 NOTAMN Q) VHHK/QWULW/IV/BO /W /000/006/2227N11400E003 A) VHHK B) 2611230200 C) 2612310900 D) DLY 0200-0900 E) UAS OPS (BEYOND VISUAL LINE OF SIGHT WITH CAT C SMALL UNMANNED AIRCRAFT) IN DEEP BAY AND HA TSUEN. F) SFC G) 558FT AMSL)'
+      },
+      {
+        id: 'notam-C0450-26',
+        notamNo: 'C0450/26',
+        title: 'Firing Exer at VHD5 (Safety Alt 3000FT AMSL)',
+        geometryType: 'circle',
+        lat: 22.41667,
+        lng: 113.95000,
+        radius: 5556,
+        upperLimit: '2000FT AMSL',
+        validFromUtc: '2026-11-01T00:00:00Z',
+        validToUtc: '2026-11-30T13:00:00Z',
+        dailyWindowsUtc: [{ start: '00:00', end: '13:00' }],
+        dField: 'NOVEMBER 02-07 09-14 16-21 23-28 30 0000-1300',
+        schedule: 'NOVEMBER 02-07 09-14 16-21 23-28 30 0000-1300 UTC',
+        rawText: '(C0450/26 NOTAMN Q) VHHK/QRDCA/IV/BO /W /000/020/2225N11357E003 A) VHHK B) 2611010000 C) 2611301300 D) NOVEMBER 02-07 09-14 16-21 23-28 30 0000-1300 E) FIRING EXER AT VHD5 SAFETY ALT 3000FT AMSL AIP HONG KONG ENR5.1 REFERS ALL ACFT MUST REMAIN CLEAR OF THE AREA. F) SFC G) 2000FT AMSL)'
+      },
+      {
+        id: 'notam-C0449-26',
+        notamNo: 'C0449/26',
+        title: 'Small Arms Firing — San Wai / Tai Ling Range (KK060925)',
+        geometryType: 'circle',
+        lat: 22.51715,
+        lng: 114.14228,
+        radius: 1852,
+        upperLimit: '1300FT AMSL',
+        validFromUtc: '2026-11-01T00:00:00Z',
+        validToUtc: '2026-11-30T13:00:00Z',
+        dailyWindowsUtc: [{ start: '00:00', end: '13:00' }],
+        dField: 'NOVEMBER 02-07 09-14 16-21 23-28 30 0000-1300',
+        schedule: 'NOVEMBER 02-07 09-14 16-21 23-28 30 0000-1300 UTC',
+        rawText: '(C0449/26 NOTAMN Q) VHHK/QWMLW/IV/BO /W /000/013/2230N11409E001 A) VHHK B) 2611010000 C) 2611301300 D) NOVEMBER 02-07 09-14 16-21 23-28 30 0000-1300 E) FIRING OF SMALL ARMS AT SAN WAI / TAI LING RANGE (UTM GRID KK060925) ALL ACFT MUST REMAIN CLEAR OF THE AREA. F) SFC G) 1300FT AMSL)'
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 2. STATE & STORAGE
+     * ============================================================================
+     */
+    const NOTAM_KEY = 'hk_notam_series_c_v5';
+
+    let seriesCNotams = [];
+    let scopeFilter = 'today';
+    let previewTimeMs = null;
+    let previewPresetMins = null;
+    let isFetching = false;
+    let map = null;
+    let notamLayer = null;
+    const notamLayersById = {};
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(NOTAM_KEY) || 'null');
+        if (Array.isArray(saved) && saved.length > 0) {
+          seriesCNotams = saved;
+          return;
+        }
+      } catch {}
+      seriesCNotams = SEED_SERIES_C.map(n => ({ ...n }));
+    }
+
+    function saveNotams() {
+      try { localStorage.setItem(NOTAM_KEY, JSON.stringify(seriesCNotams)); } catch {}
+    }
+
+    /**
+     * ============================================================================
+     * 3. WGS84 COORDINATES: UTMREF / MGRS & LANDMARK FALLBACK
+     * ============================================================================
+     */
+    const MGRS_BANDS = 'CDEFGHJKLMNPQRSTUVWX';
+    const MGRS_COLS = ['ABCDEFGH', 'JKLMNPQR', 'STUVWXYZ'];
+    const MGRS_ROWS = 'ABCDEFGHJKLMNPQRSTUV';
+
+    function latLngToUtm(lat, lng) {
+      const a = 6378137.0, f = 1 / 298.257223563;
+      const e2 = 2 * f - f * f, ep2 = e2 / (1 - e2), k0 = 0.9996;
+      const zone = Math.floor((lng + 180) / 6) + 1;
+      const lon0 = ((zone - 1) * 6 - 180 + 3) * Math.PI / 180;
+      const phi = lat * Math.PI / 180, lam = lng * Math.PI / 180;
+      const s = Math.sin(phi), c = Math.cos(phi), t = Math.tan(phi);
+      const N = a / Math.sqrt(1 - e2 * s * s);
+      const T = t * t, C = ep2 * c * c, A = c * (lam - lon0);
+      const M = a * (
+        (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * Math.pow(e2, 3) / 256) * phi
+        - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * Math.pow(e2, 3) / 1024) * Math.sin(2 * phi)
+        + (15 * e2 * e2 / 256 + 45 * Math.pow(e2, 3) / 1024) * Math.sin(4 * phi)
+        - (35 * Math.pow(e2, 3) / 3072) * Math.sin(6 * phi)
+      );
+      const easting = k0 * N * (A + (1 - T + C) * Math.pow(A, 3) / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * Math.pow(A, 5) / 120) + 500000;
+      let northing = k0 * (M + N * t * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * Math.pow(A, 4) / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * Math.pow(A, 6) / 720));
+      if (lat < 0) northing += 10000000;
+      const band = MGRS_BANDS[Math.min(19, Math.max(0, Math.floor((lat + 80) / 8)))];
+      return { zone, band, easting, northing };
+    }
+
+    function latLngToMgrs(lat, lng, precision = 4) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -80 || lat > 84) return '';
+      const { zone, band, easting, northing } = latLngToUtm(lat, lng);
+      const colSet = MGRS_COLS[(zone - 1) % 3];
+      const colIdx = Math.floor(easting / 100000) - 1;
+      if (colIdx < 0 || colIdx >= colSet.length) return '';
+      const rowOrigin = zone % 2 === 0 ? 5 : 0;
+      const rowIdx = (Math.floor(northing / 100000) + rowOrigin) % 20;
+      const div = Math.pow(10, 5 - precision);
+      const eStr = String(Math.floor((easting % 100000) / div)).padStart(precision, '0');
+      const nStr = String(Math.floor((northing % 100000) / div)).padStart(precision, '0');
+      return `${zone}${band} ${colSet[colIdx]}${MGRS_ROWS[rowIdx]} ${eStr} ${nStr}`;
+    }
+
+    function utmToLatLng(zone, easting, northing) {
+      const a = 6378137.0, f = 1 / 298.257223563;
+      const e2 = 2 * f - f * f, ep2 = e2 / (1 - e2), k0 = 0.9996;
+      const x = easting - 500000.0;
+      const y = northing;
+      const m = y / k0;
+      const mu = m / (a * (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * Math.pow(e2, 3) / 256));
+      const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+      const j1 = 3 * e1 / 2 - 27 * Math.pow(e1, 3) / 32;
+      const j2 = 21 * e1 * e1 / 16 - 55 * Math.pow(e1, 4) / 32;
+      const j3 = 151 * Math.pow(e1, 3) / 96;
+      const j4 = 1097 * Math.pow(e1, 4) / 512;
+      const fp = mu + j1 * Math.sin(2 * mu) + j2 * Math.sin(4 * mu) + j3 * Math.sin(6 * mu) + j4 * Math.sin(8 * mu);
+      const s = Math.sin(fp), c = Math.cos(fp), t = Math.tan(fp);
+      const C1 = ep2 * c * c, T1 = t * t;
+      const N1 = a / Math.sqrt(1 - e2 * s * s);
+      const R1 = a * (1 - e2) / Math.pow(1 - e2 * s * s, 1.5);
+      const D = x / (N1 * k0);
+      const latRad = fp - (N1 * t / R1) * (
+        D * D / 2
+        - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * Math.pow(D, 4) / 24
+        + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * Math.pow(D, 6) / 720
+      );
+      const lon0 = ((zone - 1) * 6 - 180 + 3) * Math.PI / 180;
+      const lngRad = lon0 + (
+        D
+        - (1 + 2 * T1 + C1) * Math.pow(D, 3) / 6
+        + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * Math.pow(D, 5) / 120
+      ) / c;
+      return [Number((latRad * 180 / Math.PI).toFixed(5)), Number((lngRad * 180 / Math.PI).toFixed(5))];
+    }
+
+    function mgrsToLatLng(refStr) {
+      if (!refStr) return null;
+      const cleaned = refStr.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const m = cleaned.match(/^(?:(\d{1,2})([C-X]))?([A-Z]{2})(\d{4,10})$/);
+      if (!m || m[4].length % 2 !== 0) return null;
+
+      const sq = m[3];
+      const digits = m[4];
+      // Default to Hong Kong UTM zone (49Q for GE/HE, 50Q for JK/JL/KK/KL)
+      const zone = m[1] ? parseInt(m[1], 10) : (['GE', 'HE'].includes(sq) ? 49 : 50);
+      const colSet = MGRS_COLS[(zone - 1) % 3];
+      const colIdx = colSet.indexOf(sq[0]);
+      const rowIdx = MGRS_ROWS.indexOf(sq[1]);
+      if (colIdx < 0 || rowIdx < 0) return null;
+
+      const half = digits.length / 2;
+      const scale = Math.pow(10, 5 - half);
+      const easting = (colIdx + 1) * 100000 + parseInt(digits.slice(0, half), 10) * scale + scale / 2;
+      const rowOrigin = zone % 2 === 0 ? 5 : 0;
+      const rowOffset = ((rowIdx - rowOrigin + 20) % 20) * 100000;
+      // Band Q (Hong Kong, ~22°N) lies in the 2,000,000m northing cycle
+      const northing = 2000000 + rowOffset + parseInt(digits.slice(half), 10) * scale + scale / 2;
+      const ll = utmToLatLng(zone, easting, northing);
+      if (ll[0] >= 21.5 && ll[0] <= 23.2 && ll[1] >= 113.2 && ll[1] <= 115.2) return ll;
+      return null;
+    }
+
+    function geocodeHK(text) {
+      if (!text) return null;
+      const norm = text.toLowerCase().replace(/['’]/g, ' ');
+      let best = null, score = 0;
+      for (const item of HK_LANDMARKS) {
+        for (const name of item.names) {
+          if (norm.includes(name) && name.length > score) {
+            score = name.length;
+            best = item;
+          }
+        }
+      }
+      return best;
+    }
+
+    /**
+     * ============================================================================
+     * 4. TIME & ACTIVE-TODAY EVALUATION (HKT = UTC+8)
+     * ============================================================================
+     */
+    const MONTHS = {
+      JAN: 0, JANUARY: 0,
+      FEB: 1, FEBRUARY: 1,
+      MAR: 2, MARCH: 2,
+      APR: 3, APRIL: 3,
+      MAY: 4,
+      JUN: 5, JUNE: 5,
+      JUL: 6, JULY: 6,
+      AUG: 7, AUGUST: 7,
+      SEP: 8, SEPT: 8, SEPTEMBER: 8,
+      OCT: 9, OCTOBER: 9,
+      NOV: 10, NOVEMBER: 10,
+      DEC: 11, DECEMBER: 11
+    };
+    const WEEKDAYS = { SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6 };
+    const MONTH_BY_IDX = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const MONTH_REGEX_SRC = 'JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|SEPT|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC';
+
+    function getEffectiveNow() {
+      return previewTimeMs !== null ? new Date(previewTimeMs) : new Date();
+    }
+
+    function dateToHktInput(d) {
+      const hkt = new Date(d.getTime() + 8 * 3600000);
+      const y = hkt.getUTCFullYear();
+      const m = String(hkt.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(hkt.getUTCDate()).padStart(2, '0');
+      const hh = String(hkt.getUTCHours()).padStart(2, '0');
+      const mm = String(hkt.getUTCMinutes()).padStart(2, '0');
+      return `${y}-${m}-${day}T${hh}:${mm}`;
+    }
+
+    function hktInputToDate(val) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec((val || '').trim());
+      if (!m) return null;
+      return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], 0) - 8 * 3600000);
+    }
+
+    function getNowHKT(refDate = getEffectiveNow()) {
+      const hkt = new Date(refDate.getTime() + 8 * 3600000);
+      const y = hkt.getUTCFullYear();
+      const m = hkt.getUTCMonth();
+      const d = hkt.getUTCDate();
+      const hh = String(hkt.getUTCHours()).padStart(2, '0');
+      const mm = String(hkt.getUTCMinutes()).padStart(2, '0');
+      const startUtc = new Date(Date.UTC(y, m, d, 0, 0, 0, 0) - 8 * 3600000);
+      const endUtc = new Date(Date.UTC(y, m, d + 1, 0, 0, 0, 0) - 8 * 3600000);
+      const dateStr = `${String(d).padStart(2, '0')}/${String(m + 1).padStart(2, '0')}/${y}`;
+      return { y, m, d, hhmm: `${hh}:${mm}`, dateStr, startUtc, endUtc };
+    }
+
+    function toMinutes(t) {
+      const clean = (t || '').replace(/[^0-9:]/g, '');
+      if (clean.includes(':')) {
+        const [h, m] = clean.split(':').map(Number);
+        return (!isNaN(h) && !isNaN(m)) ? h * 60 + m : null;
+      }
+      if (clean.length === 4) return parseInt(clean.slice(0, 2), 10) * 60 + parseInt(clean.slice(2), 10);
+      return null;
+    }
+
+    function expandDayTokens(str) {
+      const days = new Set();
+      // Remove HHMM-HHMM time ranges before reading day numbers/ranges
+      const cleaned = str.replace(/\b\d{4}\s*-\s*\d{4}\b/g, ' ');
+      for (const rm of cleaned.matchAll(/\b(\d{1,2})\s*-\s*(\d{1,2})\b/g)) {
+        const s = parseInt(rm[1], 10), e = parseInt(rm[2], 10);
+        if (s >= 1 && e <= 31 && s <= e) {
+          for (let d = s; d <= e; d++) days.add(d);
+        }
+      }
+      const noRanges = cleaned.replace(/\b\d{1,2}\s*-\s*\d{1,2}\b/g, ' ');
+      for (const dm of noRanges.matchAll(/\b(\d{1,2})\b/g)) {
+        const d = parseInt(dm[1], 10);
+        if (d >= 1 && d <= 31) days.add(d);
+      }
+      return days;
+    }
+
+    function extractUtcTimeWindows(str) {
+      const wins = [];
+      for (const m of (str || '').matchAll(/\b(\d{2})(\d{2})\s*-\s*(\d{2})(\d{2})\b/g)) {
+        wins.push({ sH: parseInt(m[1], 10), sM: parseInt(m[2], 10), eH: parseInt(m[3], 10), eM: parseInt(m[4], 10) });
+      }
+      return wins;
+    }
+
+    function getUtcCandidateDays(rangeStart, rangeEnd) {
+      const days = [];
+      const cur = new Date(Date.UTC(rangeStart.getUTCFullYear(), rangeStart.getUTCMonth(), rangeStart.getUTCDate() - 1));
+      const limit = new Date(Date.UTC(rangeEnd.getUTCFullYear(), rangeEnd.getUTCMonth(), rangeEnd.getUTCDate() + 1));
+      while (cur <= limit) {
+        days.push({
+          y: cur.getUTCFullYear(),
+          m: cur.getUTCMonth(),
+          d: cur.getUTCDate(),
+          dow: cur.getUTCDay()
+        });
+        cur.setUTCDate(cur.getUTCDate() + 1);
+      }
+      return days;
+    }
+
+    function pushClippedDayIntervals(out, year, month, day, windows, fromD, toD) {
+      const list = windows.length ? windows : [{ sH: 0, sM: 0, eH: 24, eM: 0 }];
+      for (const w of list) {
+        let wStart = new Date(Date.UTC(year, month, day, w.sH, w.sM, 0, 0));
+        let wEnd = (w.eH === 23 && w.eM === 59)
+          ? new Date(Date.UTC(year, month, day + 1, 0, 0, 0, 0))
+          : new Date(Date.UTC(year, month, day, w.eH, w.eM, 0, 0));
+        if (wEnd <= wStart) wEnd = new Date(wEnd.getTime() + 86400000);
+        if (fromD && wStart < fromD) wStart = new Date(fromD.getTime());
+        if (toD && wEnd > toD) wEnd = new Date(toD.getTime());
+        if (wStart < wEnd) out.push({ start: wStart, end: wEnd });
+      }
+    }
+
+    function parseWeekdaySet(str) {
+      const dows = new Set();
+      for (const rm of (str || '').matchAll(/\b(MON|TUE|WED|THU|FRI|SAT|SUN)\s*-\s*(MON|TUE|WED|THU|FRI|SAT|SUN)\b/g)) {
+        let cur = WEEKDAYS[rm[1]], end = WEEKDAYS[rm[2]];
+        for (let i = 0; i < 7; i++) {
+          dows.add(cur);
+          if (cur === end) break;
+          cur = (cur + 1) % 7;
+        }
+      }
+      for (const dm of (str || '').matchAll(/\b(MON|TUE|WED|THU|FRI|SAT|SUN)\b/g)) {
+        dows.add(WEEKDAYS[dm[1]]);
+      }
+      return dows;
+    }
+
+    function normalizeMonthScheduleText(raw) {
+      // 1) Normalize day-before-month only when preceded by start/comma/semicolon/dash/time-window
+      //    and month is not already followed by day tokens (e.g. prevents "NOV 02-07 30 DEC 01-05" from stealing 30).
+      let s = raw.replace(
+        new RegExp(`(^|[,;\\-]|\\b\\d{4}\\s*-\\s*\\d{4})(\\s*)((?:\\d{1,2}(?:\\s*-\\s*\\d{1,2})?(?:\\s*,\\s*|\\s+))+)(${MONTH_REGEX_SRC})(?!(?:\\s+\\d{1,2}(?:\\s|$|,|;|-)))\\b`, 'g'),
+        '$1$2$4 $3'
+      );
+      // 2) Expand cross-month ranges (e.g. "NOV 25 - DEC 05", "OCT 25 - DEC 05", "DEC 28 - JAN 03")
+      s = s.replace(
+        new RegExp(`\\b(${MONTH_REGEX_SRC})\\s+(\\d{1,2})\\s*-\\s*(${MONTH_REGEX_SRC})\\s+(\\d{1,2})\\b`, 'g'),
+        (_, m1, d1, m2, d2) => {
+          const sMon = MONTHS[m1];
+          const eMon = MONTHS[m2];
+          if (sMon === eMon) return `${MONTH_BY_IDX[sMon]} ${d1}-${d2}`;
+          const parts = [];
+          let cur = sMon;
+          for (let i = 0; i < 12; i++) {
+            if (cur === sMon) parts.push(`${MONTH_BY_IDX[cur]} ${d1}-31`);
+            else if (cur === eMon) {
+              parts.push(`${MONTH_BY_IDX[cur]} 1-${d2}`);
+              break;
+            } else {
+              parts.push(`${MONTH_BY_IDX[cur]} 1-31`);
+            }
+            cur = (cur + 1) % 12;
+          }
+          return parts.join(' ');
+        }
+      );
+      return s;
+    }
+
+    function extractEmbeddedScheduleFromText(rawOrEText) {
+      if (!rawOrEText) return '';
+      const rawStr = String(rawOrEText);
+      const eM = rawStr.match(/\bE\)\s*([\s\S]+?)(?=\s+[FG]\)|$)/i);
+      const text = (eM ? eM[1] : rawStr).toUpperCase().replace(/\s+/g, ' ').trim();
+      if (!text) return '';
+
+      const dayListSrc = '(?:\\d{1,2}(?:\\s*-\\s*\\d{1,2})?(?:\\s*,\\s*|\\s+))*\\d{1,2}(?:\\s*-\\s*\\d{1,2})?';
+      const timeListSrc = '\\d{4}\\s*-\\s*\\d{4}(?:(?:\\s*,\\s*|\\s+)\\d{4}\\s*-\\s*\\d{4})*';
+      const monthFirstSrc = `\\b(?:${MONTH_REGEX_SRC})\\s+${dayListSrc}(?:\\s*-\\s*(?:${MONTH_REGEX_SRC})\\s+\\d{1,2})?(?:,?\\s*20\\d{2})?(?:\\s*UTC)?\\s*(?::|-|\\s)\\s*${timeListSrc}`;
+      const dayFirstSrc = `\\b${dayListSrc}\\s+(?:${MONTH_REGEX_SRC})(?:,?\\s*20\\d{2})?(?:\\s*UTC)?\\s*(?::|-|\\s)\\s*${timeListSrc}`;
+      const monthScheduleRe = new RegExp(`(?:${monthFirstSrc}|${dayFirstSrc})`, 'g');
+      const monthMatches = text.match(monthScheduleRe);
+      if (monthMatches && monthMatches.length) {
+        return monthMatches.map(s => s.trim()).join('; ');
+      }
+
+      const dowScheduleRe = new RegExp(`\\b(?:MON|TUE|WED|THU|FRI|SAT|SUN)(?:(?:\\s*-\\s*|\\s*,\\s*|\\s+)(?:MON|TUE|WED|THU|FRI|SAT|SUN))*(?:\\s*UTC)?\\s*(?::|-|\\s)\\s*${timeListSrc}`, 'g');
+      const dowMatches = text.match(dowScheduleRe);
+      if (dowMatches && dowMatches.length) {
+        return dowMatches.map(s => s.trim()).join('; ');
+      }
+
+      const dlyMatch = text.match(new RegExp(`\\b(?:DLY|DAILY)\\s*(?::|-|\\s)\\s*${timeListSrc}`));
+      return dlyMatch ? dlyMatch[0].trim() : '';
+    }
+
+    function getNotamScheduleIntervals(notam, rangeStart, rangeEnd) {
+      const fromD = notam.validFromUtc ? new Date(notam.validFromUtc) : null;
+      const toD = notam.validToUtc ? new Date(notam.validToUtc) : null;
+      const validFrom = (fromD && !isNaN(fromD.getTime())) ? fromD : null;
+      const validTo = (toD && !isNaN(toD.getTime())) ? toD : null;
+      if (validFrom && validFrom >= rangeEnd) return [];
+      if (validTo && validTo <= rangeStart) return [];
+
+      const rawD = (notam.dField || extractEmbeddedScheduleFromText(notam.rawText) || '')
+        .toUpperCase()
+        .replace(/\bUTC\b/g, '')
+        .replace(/(?:^|[\s;,])\d{1,2}\)\s*/g, ' ')
+        .trim();
+      const candidates = getUtcCandidateDays(rangeStart, rangeEnd);
+      const intervals = [];
+      const overlaps = (iv) => iv.start < rangeEnd && iv.end > rangeStart;
+
+      // No D) field -> continuous [validFrom, validTo)
+      if (!rawD) {
+        if (validFrom || validTo) {
+          const s = validFrom || rangeStart;
+          const e = validTo || rangeEnd;
+          if (s < e && s < rangeEnd && e > rangeStart) intervals.push({ start: s, end: e });
+        }
+        return intervals;
+      }
+
+      // Separate optional EXC exclusion clause (e.g. "MON-FRI 0100-0900 EXC WED", "DEC 01-20 0100-0900 EXC 10 15")
+      const excParts = rawD.split(/\bEXC\b/);
+      const includeRaw = excParts[0].trim();
+      const excludeRaw = excParts.slice(1).join(' ').trim();
+      const excludedDows = excludeRaw ? parseWeekdaySet(excludeRaw) : new Set();
+      const excludedDays = excludeRaw ? expandDayTokens(excludeRaw) : new Set();
+      const isExcluded = (c) => excludedDows.has(c.dow) || excludedDays.has(c.d);
+
+      const normalized = normalizeMonthScheduleText(includeRaw);
+      const globalWins = extractUtcTimeWindows(normalized);
+
+      // 1) Explicit month + day/range schedule (e.g. "NOVEMBER 02-03 05-10 ... 0000-1300", "DEC 10 0100-0500, 11 0300-0800")
+      const monthRegex = new RegExp(`\\b(${MONTH_REGEX_SRC})\\b([\\s\\S]*?)(?=\\b(?:${MONTH_REGEX_SRC})\\b|$)`, 'g');
+      const monthChunks = [...normalized.matchAll(monthRegex)];
+      if (monthChunks.length > 0) {
+        for (const chunk of monthChunks) {
+          const monIdx = MONTHS[chunk[1]];
+          const body = chunk[2];
+          const chunkWins = extractUtcTimeWindows(body);
+          const fallbackWins = chunkWins.length ? chunkWins : globalWins;
+
+          const subClauses = body.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+          const hasPerClauseWins = subClauses.length > 1 && subClauses.filter(s => extractUtcTimeWindows(s).length > 0).length > 1;
+          const parts = hasPerClauseWins ? subClauses : [body];
+
+          for (const part of parts) {
+            const days = expandDayTokens(part);
+            const wins = extractUtcTimeWindows(part);
+            const effectiveWins = wins.length ? wins : fallbackWins;
+            for (const c of candidates) {
+              if (c.m !== monIdx || isExcluded(c)) continue;
+              if (days.size === 0 || days.has(c.d)) {
+                pushClippedDayIntervals(intervals, c.y, c.m, c.d, effectiveWins, validFrom, validTo);
+              }
+            }
+          }
+        }
+        return intervals.filter(overlaps);
+      }
+
+      // 2) Weekday schedule (e.g. "MON-FRI 0100-0900", "MON-FRI 0100-0900, SAT 0200-0600")
+      if (/\b(MON|TUE|WED|THU|FRI|SAT|SUN)\b/.test(normalized)) {
+        const subClauses = normalized.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+        const hasPerClauseWins = subClauses.length > 1 && subClauses.filter(s => extractUtcTimeWindows(s).length > 0).length > 1;
+        const parts = hasPerClauseWins ? subClauses : [normalized];
+
+        for (const part of parts) {
+          const allowedDows = parseWeekdaySet(part);
+          if (allowedDows.size === 0) continue;
+          const wins = extractUtcTimeWindows(part);
+          const effectiveWins = wins.length ? wins : globalWins;
+          for (const c of candidates) {
+            if (allowedDows.has(c.dow) && !isExcluded(c)) {
+              pushClippedDayIntervals(intervals, c.y, c.m, c.d, effectiveWins, validFrom, validTo);
+            }
+          }
+        }
+        return intervals.filter(overlaps);
+      }
+
+      // 3) Bare day numbers without month names (e.g. "04 05 24 25 2315-0600", "10 0100-0500, 11 0200-0800")
+      const bareDaysAll = expandDayTokens(normalized);
+      if (bareDaysAll.size > 0) {
+        const subClauses = normalized.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+        const hasPerClauseWins = subClauses.length > 1 && subClauses.filter(s => extractUtcTimeWindows(s).length > 0).length > 1;
+        const parts = hasPerClauseWins ? subClauses : [normalized];
+
+        for (const part of parts) {
+          const days = expandDayTokens(part);
+          if (days.size === 0) continue;
+          const wins = extractUtcTimeWindows(part);
+          const effectiveWins = wins.length ? wins : globalWins;
+          for (const c of candidates) {
+            if (days.has(c.d) && !isExcluded(c)) {
+              pushClippedDayIntervals(intervals, c.y, c.m, c.d, effectiveWins, validFrom, validTo);
+            }
+          }
+        }
+        return intervals.filter(overlaps);
+      }
+
+      // 4) Daily / H24 / Time-windows-only
+      const wins = globalWins.length
+        ? globalWins
+        : (Array.isArray(notam.dailyWindowsUtc) && notam.dailyWindowsUtc.length
+            ? notam.dailyWindowsUtc.map(w => {
+                const [sH, sM] = w.start.split(':').map(Number);
+                const [eH, eM] = w.end.split(':').map(Number);
+                return { sH, sM, eH, eM };
+              })
+            : []);
+
+      if (wins.length > 0) {
+        for (const c of candidates) {
+          if (!isExcluded(c)) {
+            pushClippedDayIntervals(intervals, c.y, c.m, c.d, wins, validFrom, validTo);
+          }
+        }
+        return intervals.filter(overlaps);
+      }
+
+      if (excludedDows.size > 0 || excludedDays.size > 0) {
+        for (const c of candidates) {
+          if (!isExcluded(c)) {
+            pushClippedDayIntervals(intervals, c.y, c.m, c.d, [], validFrom, validTo);
+          }
+        }
+        return intervals.filter(overlaps);
+      }
+
+      if (validFrom || validTo) {
+        const s = validFrom || rangeStart;
+        const e = validTo || rangeEnd;
+        if (s < e && s < rangeEnd && e > rangeStart) intervals.push({ start: s, end: e });
+      }
+      return intervals;
+    }
+
+    function formatUtcWindowToHkt(w) {
+      const sMin = toMinutes(w.start);
+      const eMin = toMinutes(w.end);
+      if (sMin === null || eMin === null) return '';
+      const fmtStart = (mins) => {
+        const m = ((mins % 1440) + 1440) % 1440;
+        return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      };
+      const sHkt = (sMin + 480) % 1440;
+      const eHktRaw = (eMin + 480) % 1440;
+      const endStr = eHktRaw === 0 ? '24:00' : fmtStart(eHktRaw);
+      const wrapsNextDay = eHktRaw !== 0 && eHktRaw <= sHkt;
+      return `${fmtStart(sHkt)}–${endStr}${wrapsNextDay ? '+1' : ''}`;
+    }
+
+    function formatHktDateTime(d) {
+      const hkt = new Date(d.getTime() + 8 * 3600000);
+      const dd = String(hkt.getUTCDate()).padStart(2, '0');
+      const mm = String(hkt.getUTCMonth() + 1).padStart(2, '0');
+      const hh = String(hkt.getUTCHours()).padStart(2, '0');
+      const mi = String(hkt.getUTCMinutes()).padStart(2, '0');
+      return `${dd}/${mm} ${hh}:${mi}`;
+    }
+
+    function formatIntervalToHktTime(iv) {
+      const sHkt = new Date(iv.start.getTime() + 8 * 3600000);
+      const eHkt = new Date(iv.end.getTime() + 8 * 3600000);
+      const pad = (n) => String(n).padStart(2, '0');
+      const sStr = `${pad(sHkt.getUTCHours())}:${pad(sHkt.getUTCMinutes())}`;
+      const isMidnightEnd = eHkt.getUTCHours() === 0 && eHkt.getUTCMinutes() === 0 && iv.end > iv.start;
+      const eStr = isMidnightEnd ? '24:00' : `${pad(eHkt.getUTCHours())}:${pad(eHkt.getUTCMinutes())}`;
+      const durMs = iv.end - iv.start;
+      if (durMs >= 86400000) {
+        return `${formatHktDateTime(iv.start)} – ${iv.end.getUTCFullYear() >= 2090 ? 'PERM' : formatHktDateTime(iv.end)}`;
+      }
+      const sameDay = sHkt.getUTCFullYear() === eHkt.getUTCFullYear()
+        && sHkt.getUTCMonth() === eHkt.getUTCMonth()
+        && sHkt.getUTCDate() === eHkt.getUTCDate();
+      const wrapsNextDay = !sameDay && !isMidnightEnd;
+      return `${sStr}–${eStr}${wrapsNextDay ? '+1' : ''}`;
+    }
+
+    function formatDurationShort(ms) {
+      const totalMins = Math.max(1, Math.round(ms / 60000));
+      const days = Math.floor(totalMins / 1440);
+      const hrs = Math.floor((totalMins % 1440) / 60);
+      const mins = totalMins % 60;
+      if (days > 0) return `${days}d ${hrs}h`;
+      if (hrs > 0) return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+      return `${mins}m`;
+    }
+
+    function getNotamHktSummary(notam, status, focusIntervals = null) {
+      let hktTime = '';
+      if (Array.isArray(focusIntervals) && focusIntervals.length) {
+        const labels = [...new Set(focusIntervals.map(formatIntervalToHktTime).filter(Boolean))];
+        if (labels.length) hktTime = `${labels.join(', ')} HKT`;
+      } else if (Array.isArray(notam.dailyWindowsUtc) && notam.dailyWindowsUtc.length) {
+        const labels = [...new Set(notam.dailyWindowsUtc.map(formatUtcWindowToHkt).filter(Boolean))];
+        if (labels.length) hktTime = `${labels.join(', ')} HKT`;
+      } else {
+        const fromD = notam.validFromUtc ? new Date(notam.validFromUtc) : null;
+        const toD = notam.validToUtc ? new Date(notam.validToUtc) : null;
+        const fromStr = (fromD && !isNaN(fromD.getTime())) ? formatHktDateTime(fromD) : '';
+        const isPerm = toD && !isNaN(toD.getTime()) && toD.getUTCFullYear() >= 2090;
+        const toStr = isPerm ? 'PERM' : ((toD && !isNaN(toD.getTime())) ? formatHktDateTime(toD) : '');
+        if (fromStr || toStr) hktTime = `${fromStr} – ${toStr} HKT`;
+      }
+
+      let countdown = '';
+      const now = getEffectiveNow();
+      if (status && status.activeInterval) {
+        const end = status.activeInterval.end;
+        if (end.getUTCFullYear() >= 2090) {
+          countdown = 'PERM';
+        } else {
+          countdown = `Ends in ${formatDurationShort(end - now)}`;
+        }
+      } else if (status && status.nextInterval) {
+        countdown = `Starts in ${formatDurationShort(status.nextInterval.start - now)}`;
+      }
+      return { hktTime, countdown };
+    }
+
+    function isNotamActiveToday(notam) {
+      const hkt = getNowHKT();
+      return getNotamScheduleIntervals(notam, hkt.startUtc, hkt.endUtc).length > 0;
+    }
+
+    function isNotamActiveTmr(notam) {
+      const tmrRef = new Date(getEffectiveNow().getTime() + 86400000);
+      const tmrHkt = getNowHKT(tmrRef);
+      return getNotamScheduleIntervals(notam, tmrHkt.startUtc, tmrHkt.endUtc).length > 0;
+    }
+
+    function getNotamStatus(notam) {
+      const now = getEffectiveNow();
+      const toD = notam.validToUtc ? new Date(notam.validToUtc) : null;
+      if (toD && !isNaN(toD.getTime()) && toD.getUTCFullYear() < 2090 && now >= toD) {
+        return { code: 'expired', activeToday: false, color: '#64748b', dot: 'bg-slate-500', label: 'ENDED', activeInterval: null, nextInterval: null };
+      }
+
+      const hkt = getNowHKT();
+      const lookaheadEnd = new Date(Math.max(hkt.endUtc.getTime(), now.getTime() + 7 * 86400000));
+      const lookbackStart = new Date(Math.min(hkt.startUtc.getTime(), now.getTime() - 86400000));
+      const intervals = getNotamScheduleIntervals(notam, lookbackStart, lookaheadEnd)
+        .sort((a, b) => a.start - b.start);
+
+      const activeToday = intervals.some(iv => iv.start < hkt.endUtc && iv.end > hkt.startUtc);
+      const activeInterval = intervals.find(iv => iv.start <= now && now < iv.end) || null;
+      const nextInterval = intervals.find(iv => iv.start > now) || null;
+
+      if (activeInterval) {
+        return { code: 'live', activeToday: true, color: '#10b981', dot: 'bg-emerald-400', label: 'LIVE', activeInterval, nextInterval };
+      }
+      if (activeToday) {
+        return { code: 'today', activeToday: true, color: '#3b82f6', dot: 'bg-blue-500', label: 'TODAY', activeInterval: null, nextInterval };
+      }
+      return { code: 'upcoming', activeToday: false, color: '#60a5fa', dot: 'bg-blue-300', label: 'UPCOMING', activeInterval: null, nextInterval };
+    }
+
+    /**
+     * ============================================================================
+     * 5. LIVE HK AIS SERIES-C NOTAM FETCHER & ICAO PARSER
+     * ============================================================================
+     */
+    function parseIcaoCoord(tok) {
+      // 6-digit lat + 7-digit lng (e.g. 222612N1141629E or N222612E1141629)
+      let m = tok.match(/^([NS])?(\d{2})(\d{2})(\d{2})([NS])?([EW])?(\d{3})(\d{2})(\d{2})([EW])?$/i);
+      if (m) {
+        let lat = parseInt(m[2], 10) + parseInt(m[3], 10) / 60 + parseInt(m[4], 10) / 3600;
+        let lng = parseInt(m[7], 10) + parseInt(m[8], 10) / 60 + parseInt(m[9], 10) / 3600;
+        if ((m[1] || m[5] || 'N').toUpperCase() === 'S') lat = -lat;
+        if ((m[6] || m[10] || 'E').toUpperCase() === 'W') lng = -lng;
+        if (lat >= 21.5 && lat <= 23.2 && lng >= 113.2 && lng <= 115.2) return [Number(lat.toFixed(5)), Number(lng.toFixed(5))];
+      }
+      // 4-digit lat + 5-digit lng (e.g. 2217N11410E)
+      m = tok.match(/^([NS])?(\d{2})(\d{2})([NS])?([EW])?(\d{3})(\d{2})([EW])?$/i);
+      if (m) {
+        let lat = parseInt(m[2], 10) + parseInt(m[3], 10) / 60;
+        let lng = parseInt(m[6], 10) + parseInt(m[7], 10) / 60;
+        if ((m[1] || m[4] || 'N').toUpperCase() === 'S') lat = -lat;
+        if ((m[5] || m[8] || 'E').toUpperCase() === 'W') lng = -lng;
+        if (lat >= 21.5 && lat <= 23.2 && lng >= 113.2 && lng <= 115.2) return [Number(lat.toFixed(5)), Number(lng.toFixed(5))];
+      }
+      return null;
+    }
+
+    function parseIcaoStamp(s) {
+      if (!s || s.length < 10) return null;
+      return `20${s.slice(0, 2)}-${s.slice(2, 4)}-${s.slice(4, 6)}T${s.slice(6, 8)}:${s.slice(8, 10)}:00Z`;
+    }
+
+    function parseSeriesCBlock(raw) {
+      const text = raw.replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+      const idM = text.match(/\b(C\d{4}\/\d{2})\b/i);
+      if (!idM) return null;
+      const notamNo = idM[1].toUpperCase();
+
+      // Match Q-line allowing internal spaces (e.g. "Q) VHHK/QWULW/IV/BO /W /000/006/2226N11416E002")
+      const qM = text.match(/\bQ\)\s*([A-Z]{4})\/([A-Z]{5})\/[^\/]*\/[^\/]*\/[^\/]*\/(\d{3})\/(\d{3})\/(\d{4}[NS]\d{5}[EW]\d{3})/);
+      const bM = text.match(/\bB\)\s*(\d{10})\b/);
+      const cM = text.match(/\bC\)\s*(\d{10}(?:EST)?|PERM)\b/i);
+      const dM = text.match(/\bD\)\s*(.+?)(?=\s+E\))/);
+      const eM = text.match(/\bE\)\s*(.+?)(?=\s+[FG]\)|$)/);
+      const gM = text.match(/\bG\)\s*(\d+(?:\.\d+)?\s*(?:FT|M)(?:\s*(?:AGL|AMSL))?|[A-Z0-9]+)/i);
+
+      const eText = (eM ? eM[1] : text).replace(/\)\s*$/, '').trim();
+
+      // Extract coordinate tokens from E)
+      const tokens = eText.match(/\b(?:[NS]\d{4,6}[EW]\d{5,7}|\d{4,6}[NS]\d{5,7}[EW])\b/gi) || [];
+      const coords = tokens.map(parseIcaoCoord).filter(Boolean);
+
+      const radM = eText.match(/\b(\d+(?:\.\d+)?)\s*(KM|M|NM)\s*RADIUS\b/i)
+        || eText.match(/\bRADIUS\s*(?:OF\s*)?(\d+(?:\.\d+)?)\s*(KM|M|NM)\b/i);
+      let radius = null;
+      if (radM) {
+        const val = parseFloat(radM[1]);
+        const unit = radM[2].toUpperCase();
+        radius = unit === 'KM' ? Math.round(val * 1000) : (unit === 'NM' ? Math.round(val * 1852) : Math.round(val));
+      }
+
+      let geometryType = 'circle', coordinates = null, lat = null, lng = null;
+      if (coords.length >= 3 && !/\bRTE\b|\bROUTE\b/i.test(eText)) {
+        geometryType = 'polygon';
+        coordinates = coords;
+        lat = Number((coords.reduce((s, c) => s + c[0], 0) / coords.length).toFixed(5));
+        lng = Number((coords.reduce((s, c) => s + c[1], 0) / coords.length).toFixed(5));
+      } else if (coords.length >= 2) {
+        geometryType = 'polyline';
+        coordinates = coords;
+        lat = coords[0][0];
+        lng = coords[0][1];
+      } else if (coords.length === 1) {
+        geometryType = 'circle';
+        lat = coords[0][0];
+        lng = coords[0][1];
+      }
+
+      // Check for Hong Kong UTM GRID / MGRS reference in E) (e.g. "UTM GRID KK060925")
+      if (lat === null) {
+        const utmM = eText.match(/\b(?:UTM\s*(?:GRID|REF)?\s*)?((?:49|50)[Q]\s*)?([GJHK][EFKL]\s*\d{4,10})\b/i);
+        if (utmM) {
+          const ll = mgrsToLatLng(`${utmM[1] || ''}${utmM[2]}`);
+          if (ll) {
+            lat = ll[0];
+            lng = ll[1];
+          }
+        }
+      }
+
+      // Fallback to Q-line center & NM radius when E) has no explicit coordinates
+      if (qM) {
+        const qCenter = parseIcaoCoord(qM[5].slice(0, 11));
+        const qNm = parseInt(qM[5].slice(11, 14), 10);
+        if (lat === null && qCenter) {
+          lat = qCenter[0];
+          lng = qCenter[1];
+        }
+        if (radius === null && Number.isFinite(qNm) && qNm > 0 && qNm <= 25) {
+          radius = Math.round(qNm * 1852);
+        }
+      }
+
+      // Last-resort HK landmark geocode
+      if (lat === null) {
+        const lm = geocodeHK(eText);
+        lat = lm ? lm.lat : 22.3193;
+        lng = lm ? lm.lng : 114.1694;
+      }
+      if (radius === null) radius = 500;
+
+      const effectiveD = dM ? dM[1].trim() : extractEmbeddedScheduleFromText(eText);
+      const dailyWindowsUtc = [];
+      const seenWin = new Set();
+      if (effectiveD) {
+        for (const wm of effectiveD.matchAll(/\b(\d{2})(\d{2})\s*-\s*(\d{2})(\d{2})\b/g)) {
+          const key = `${wm[1]}:${wm[2]}-${wm[3]}:${wm[4]}`;
+          if (!seenWin.has(key)) {
+            seenWin.add(key);
+            dailyWindowsUtc.push({ start: `${wm[1]}:${wm[2]}`, end: `${wm[3]}:${wm[4]}` });
+          }
+        }
+      }
+
+      // Upper limit: prefer G), then explicit alt in E), then Q-line upper FL (<999), else UNL
+      let upperLimit = gM ? gM[1].toUpperCase() : null;
+      if (!upperLimit) {
+        const eAltM = eText.match(/\b(?:UP\s*TO|MAX\s*(?:ALT|HGT)|SFC\s*TO)\s+(\d+(?:,\d+)?\s*(?:FT|M)\s*(?:AGL|AMSL)?)/i);
+        if (eAltM) {
+          upperLimit = eAltM[1].replace(/,/g, '').replace(/\s+/g, ' ').toUpperCase();
+        } else if (qM) {
+          const qUpper = parseInt(qM[4], 10);
+          if (Number.isFinite(qUpper) && qUpper > 0 && qUpper < 999) {
+            upperLimit = `${qUpper * 100}FT`;
+          }
+        }
+      }
+      if (!upperLimit) upperLimit = 'UNL';
+
+      // Clean concise title
+      const shortTitle = eText
+        .replace(/ALL ACFT SHOULD EXER CTN.*$/i, '')
+        .replace(/ALL ACFT MUST REMAIN CLEAR.*$/i, '')
+        .replace(/BOUNDED BY.*$/i, '')
+        .replace(/WI\s+\d+(?:\.\d+)?\s*(?:M|KM)\s*RADIUS.*$/i, '')
+        .trim();
+
+      const cStamp = cM ? cM[1].toUpperCase().replace(/EST$/, '') : null;
+
+      return {
+        id: `notam-${notamNo.replace('/', '-')}`,
+        notamNo,
+        title: (shortTitle.length > 62 ? shortTitle.slice(0, 62) + '…' : shortTitle) || `Series-C ${notamNo}`,
+        geometryType,
+        lat,
+        lng,
+        radius,
+        coordinates,
+        upperLimit,
+        validFromUtc: bM ? parseIcaoStamp(bM[1]) : new Date().toISOString(),
+        validToUtc: (cStamp && cStamp !== 'PERM') ? parseIcaoStamp(cStamp) : '2099-12-31T23:59:00Z',
+        dailyWindowsUtc,
+        dField: effectiveD,
+        schedule: effectiveD ? `${effectiveD} UTC` : (bM && cStamp ? `${bM[1].slice(2, 6)} ${bM[1].slice(6)}–${cStamp === 'PERM' ? 'PERM' : cStamp.slice(6)} UTC` : 'Active'),
+        rawText: text
+      };
+    }
+
+    function extractSeriesCFromPayload(payload, removedOut = null) {
+      if (!payload) return [];
+      const plain = String(payload)
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<[^>]+>/g, '\n')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&');
+
+      // Split strictly on ICAO NOTAM start headers so parenthetical remarks inside E) are never truncated
+      const blocks = plain.split(/(?=(?:\(\s*|^|\n)\s*[AC]\d{4}\/\d{2}\s+NOTAM[NRC]\b)/i);
+      const parsedMap = new Map();
+      const removedIds = new Set();
+
+      for (const blk of blocks) {
+        const trimmed = blk.trim();
+        const hdrM = trimmed.match(/^\(?\s*(C\d{4}\/\d{2})\s+(NOTAM[NRC])(?:\s+(C\d{4}\/\d{2}))?\b/i);
+        if (!hdrM) continue;
+        const type = hdrM[2].toUpperCase();
+        const refNo = hdrM[3] ? hdrM[3].toUpperCase() : null;
+
+        if (type === 'NOTAMC') {
+          if (refNo) removedIds.add(refNo);
+          continue;
+        }
+        if (type === 'NOTAMR' && refNo) {
+          removedIds.add(refNo);
+        }
+
+        // Trim any trailing header belonging to the next NOTAM (e.g. "C0494/26 200122 VHHHYNYX")
+        const cleanBlk = trimmed.replace(/\s+[AC]\d{4}\/\d{2}\s+\d{6}\s+[A-Z]{8}[\s\S]*$/i, '').trim();
+        const parsed = parseSeriesCBlock(cleanBlk);
+        if (parsed) parsedMap.set(parsed.notamNo, parsed);
+      }
+
+      for (const id of removedIds) {
+        parsedMap.delete(id);
+        if (removedOut) removedOut.add(id);
+      }
+      return Array.from(parsedMap.values());
+    }
+
+    async function fetchSeriesCNotams() {
+      if (isFetching) return;
+      isFetching = true;
+
+      const icon = document.getElementById('syncIcon');
+      const label = document.getElementById('syncLabel');
+      icon.classList.add('animate-spin');
+      label.textContent = 'Syncing…';
+
+      const targetPortal = 'https://www.notam.ais.gov.hk/';
+      const endpoints = [
+        targetPortal,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetPortal)}`,
+        `https://corsproxy.io/?url=${encodeURIComponent(targetPortal)}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetPortal)}`,
+        `https://r.jina.ai/${targetPortal}`
+      ];
+
+      let bestList = [];
+      for (const url of endpoints) {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 7000);
+          const resp = await fetch(url, { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (!resp.ok) continue;
+          const text = await resp.text();
+          const found = extractSeriesCFromPayload(text);
+          if (found.length > bestList.length) {
+            bestList = found;
+          }
+          // Stop early once we have a full Series-C feed
+          if (bestList.length >= 15) break;
+        } catch {
+          // Try next endpoint
+        }
+      }
+
+      const hkt = getNowHKT(new Date());
+      if (bestList.length > 0) {
+        seriesCNotams = bestList.sort((a, b) => b.notamNo.localeCompare(a.notamNo));
+        saveNotams();
+        const activeCount = seriesCNotams.filter(isNotamActiveToday).length;
+        document.getElementById('notamSyncStatus').textContent = `Synced ${hkt.hhmm} (${activeCount}/${seriesCNotams.length})`;
+        showToast(`Fetched ${seriesCNotams.length} Series-C (${activeCount} active today)`, 'emerald');
+      } else {
+        document.getElementById('notamSyncStatus').textContent = `Cached (${hkt.hhmm})`;
+        showToast('Live fetch blocked by CORS — use + Paste to import', 'amber');
+      }
+
+      refreshAll();
+      isFetching = false;
+      icon.classList.remove('animate-spin');
+      label.textContent = 'Fetch NOTAM-C';
+    }
+
+    function toggleManualNotamPaste(force) {
+      const box = document.getElementById('manualNotamBox');
+      box.classList.toggle('hidden', typeof force === 'boolean' ? !force : undefined);
+    }
+
+    function handleManualNotamImport() {
+      const raw = document.getElementById('manualNotamInput').value.trim();
+      if (!raw) return showToast('Paste Series-C NOTAM text first.', 'amber');
+      const removedIds = new Set();
+      const found = extractSeriesCFromPayload(raw, removedIds);
+      if (!found.length && !removedIds.size) return showToast('No Series-C NOTAMs (C####/##) detected.', 'red');
+
+      const byNo = new Map(seriesCNotams.map(n => [n.notamNo, n]));
+      removedIds.forEach(id => byNo.delete(id));
+      found.forEach(n => byNo.set(n.notamNo, n));
+      seriesCNotams = Array.from(byNo.values()).sort((a, b) => b.notamNo.localeCompare(a.notamNo));
+      saveNotams();
+      document.getElementById('manualNotamInput').value = '';
+      toggleManualNotamPaste(false);
+      refreshAll();
+      const msg = removedIds.size
+        ? `Imported ${found.length}, cancelled/replaced ${removedIds.size} NOTAM(s)`
+        : `Imported ${found.length} Series-C NOTAM(s)`;
+      showToast(msg, 'emerald');
+    }
+
+    /**
+     * ============================================================================
+     * 6. LEAFLET MAP & NOTAM RENDERER
+     * ============================================================================
+     */
+    function safeMove(lat, lng, zoom, fly = true) {
+      if (!map || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      const sz = map.getSize();
+      if (!sz || sz.x <= 0 || sz.y <= 0) {
+        map.invalidateSize({ animate: false });
+        map.setView([lat, lng], zoom, { animate: false });
+        return;
+      }
+      if (fly) map.flyTo([lat, lng], zoom, { duration: 0.8 });
+      else map.setView([lat, lng], zoom, { animate: false });
+    }
+
+    function initMap() {
+      const hkGeo = L.layerGroup([
+        L.tileLayer('https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/basemap/wgs84/{z}/{x}/{y}.png', { maxZoom: 19, attribution: 'Lands Dept HKSAR' }),
+        L.tileLayer('https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/label/hk/en/wgs84/{z}/{x}/{y}.png', { maxZoom: 19 })
+      ]);
+      const dark = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 20, attribution: 'CARTO' });
+      const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri' });
+
+      map = L.map('hkMap', {
+        center: [22.335, 114.14],
+        zoom: 11,
+        layers: [hkGeo],
+        zoomControl: false
+      });
+
+      L.control.zoom({ position: 'topright' }).addTo(map);
+      L.control.layers({ 'HK GeoInfo': hkGeo, 'Dark': dark, 'Satellite': sat }, null, { position: 'topright' }).addTo(map);
+
+      notamLayer = L.layerGroup().addTo(map);
+
+      map.on('mousemove', (e) => {
+        const { lat, lng } = e.latlng;
+        document.getElementById('cursorDD').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        document.getElementById('cursorUTM').textContent = latLngToMgrs(lat, lng, 4) || '—';
+      });
+
+      const el = document.getElementById('hkMap');
+      if (typeof ResizeObserver !== 'undefined' && el) {
+        new ResizeObserver(() => map && map.invalidateSize({ animate: false })).observe(el);
+      }
+      setTimeout(() => map && map.invalidateSize({ animate: false }), 150);
+    }
+
+    function resetMapView() {
+      safeMove(22.335, 114.14, 11, true);
+    }
+
+    function getTodayTmrDiff(notam) {
+      const today = isNotamActiveToday(notam);
+      const tmr = isNotamActiveTmr(notam);
+      if (!today && tmr) {
+        return {
+          code: 'new_tmr',
+          rank: 0,
+          label: '+ NEW TMR',
+          color: '#a855f7',
+          dot: 'bg-purple-400',
+          badgeCls: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+          borderCls: 'border-purple-500/40 hover:border-purple-400/60'
+        };
+      }
+      if (today && tmr) {
+        return {
+          code: 'both',
+          rank: 1,
+          label: 'BOTH',
+          color: '#3b82f6',
+          dot: 'bg-blue-400',
+          badgeCls: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+          borderCls: 'border-slate-800/80 hover:border-blue-500/40'
+        };
+      }
+      if (today && !tmr) {
+        return {
+          code: 'ends_today',
+          rank: 2,
+          label: 'ENDS TODAY',
+          color: '#f59e0b',
+          dot: 'bg-amber-400',
+          badgeCls: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+          borderCls: 'border-amber-500/35 hover:border-amber-400/60'
+        };
+      }
+      return null;
+    }
+
+    function getVisibleNotams() {
+      if (scopeFilter === 'compare') {
+        return seriesCNotams
+          .filter(n => getTodayTmrDiff(n) !== null)
+          .sort((a, b) => getTodayTmrDiff(a).rank - getTodayTmrDiff(b).rank);
+      }
+      const rank = { live: 0, today: 1, upcoming: 2, expired: 3 };
+      const list = scopeFilter === 'live'
+        ? seriesCNotams.filter(n => getNotamStatus(n).code === 'live')
+        : scopeFilter === 'today'
+          ? seriesCNotams.filter(isNotamActiveToday)
+          : scopeFilter === 'tmr'
+            ? seriesCNotams.filter(isNotamActiveTmr)
+            : seriesCNotams.filter(n => getNotamStatus(n).code !== 'expired');
+      return [...list].sort((a, b) => rank[getNotamStatus(a).code] - rank[getNotamStatus(b).code]);
+    }
+
+    function getFocusIntervalsForScope(notam) {
+      if (scopeFilter === 'tmr') {
+        const tmrHkt = getNowHKT(new Date(getEffectiveNow().getTime() + 86400000));
+        return getNotamScheduleIntervals(notam, tmrHkt.startUtc, tmrHkt.endUtc);
+      }
+      if (scopeFilter === 'today' || scopeFilter === 'live') {
+        const hkt = getNowHKT();
+        return getNotamScheduleIntervals(notam, hkt.startUtc, hkt.endUtc);
+      }
+      if (scopeFilter === 'compare') {
+        const hkt = getNowHKT();
+        const tmrHkt = getNowHKT(new Date(getEffectiveNow().getTime() + 86400000));
+        return getNotamScheduleIntervals(notam, hkt.startUtc, tmrHkt.endUtc);
+      }
+      return null;
+    }
+
+    function renderNotamsOnMap() {
+      notamLayer.clearLayers();
+      Object.keys(notamLayersById).forEach(k => delete notamLayersById[k]);
+      const isCompare = scopeFilter === 'compare';
+
+      for (const n of getVisibleNotams()) {
+        if (!Number.isFinite(n.lat) || !Number.isFinite(n.lng)) continue;
+        const st = getNotamStatus(n);
+        const diff = isCompare ? getTodayTmrDiff(n) : null;
+        const isLive = st.code === 'live';
+        const strokeColor = diff ? diff.color : st.color;
+        const pinDotCls = diff ? diff.dot : st.dot;
+        const { hktTime, countdown } = getNotamHktSummary(n, st, getFocusIntervalsForScope(n));
+
+        let shape = null;
+        if (n.geometryType === 'polygon' && Array.isArray(n.coordinates) && n.coordinates.length >= 3) {
+          shape = L.polygon(n.coordinates, { color: strokeColor, weight: (isLive || diff?.code === 'new_tmr') ? 2.2 : 1.5, fillColor: strokeColor, fillOpacity: (isLive || diff?.code === 'new_tmr') ? 0.24 : 0.12 }).addTo(notamLayer);
+        } else if (n.geometryType === 'polyline' && Array.isArray(n.coordinates) && n.coordinates.length >= 2) {
+          shape = L.polyline(n.coordinates, { color: strokeColor, weight: isLive ? 3.5 : 2.5, dashArray: (isLive || diff) ? null : '6, 5' }).addTo(notamLayer);
+        } else {
+          shape = L.circle([n.lat, n.lng], { radius: n.radius || 400, color: strokeColor, weight: (isLive || diff?.code === 'new_tmr') ? 2 : 1.5, fillColor: strokeColor, fillOpacity: (isLive || diff?.code === 'new_tmr') ? 0.22 : 0.12, dashArray: (isLive || diff?.code === 'both') ? null : '4, 4' }).addTo(notamLayer);
+        }
+
+        const pinHtml = (isLive && !isCompare)
+          ? `<span class="relative flex h-3 w-3"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-400 border border-slate-950 shadow"></span></span>`
+          : `<span class="block w-2.5 h-2.5 rounded-full ${pinDotCls} border border-slate-950 shadow"></span>`;
+
+        const pin = L.marker([n.lat, n.lng], {
+          icon: L.divIcon({
+            html: pinHtml,
+            className: '',
+            iconSize: (isLive && !isCompare) ? [12, 12] : [10, 10],
+            iconAnchor: (isLive && !isCompare) ? [6, 6] : [5, 5]
+          })
+        }).addTo(notamLayer);
+
+        const utm = latLngToMgrs(n.lat, n.lng, 4);
+        const badgeHtml = diff
+          ? `<span class="px-1.5 py-0.5 rounded border font-mono text-[9.5px] font-semibold ${diff.badgeCls}">${diff.label}</span>`
+          : isLive
+            ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono text-[9.5px] font-semibold">LIVE</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[9.5px]">${st.label}</span>`;
+
+        const popup = `
+          <div class="space-y-1.5 text-xs max-w-[270px]">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="font-mono font-semibold ${isLive ? 'text-emerald-300' : 'text-blue-300'}">${esc(n.notamNo)}</span>
+                ${badgeHtml}
+              </div>
+              <span class="font-mono text-[10px] text-sky-300">${esc(n.upperLimit)}</span>
+            </div>
+            <div class="text-slate-100 leading-snug">${esc(n.title)}</div>
+            ${hktTime ? `<div class="font-mono text-[10px] ${isLive ? 'text-emerald-300' : 'text-sky-300'}">${esc(hktTime)}${countdown ? ` · ${esc(countdown)}` : ''}</div>` : ''}
+            <div class="font-mono text-[10px] text-slate-400">${esc(n.schedule)}</div>
+            <div class="font-mono text-[10px] text-slate-400">${n.lat.toFixed(5)}, ${n.lng.toFixed(5)} · ${esc(utm)}</div>
+            <details class="pt-1 border-t border-slate-800">
+              <summary class="text-[10px] text-blue-400 cursor-pointer select-none">Raw NOTAM</summary>
+              <div class="mt-1 font-mono text-[9.5px] text-slate-300 max-h-24 overflow-y-auto thin-scroll select-text">${esc(n.rawText)}</div>
+            </details>
+          </div>
+        `;
+
+        const tip = `${diff ? `${diff.label} · ` : (isLive ? '● LIVE · ' : '')}${n.notamNo} · ${n.upperLimit}`;
+        if (shape) shape.bindTooltip(tip, { sticky: true, className: 'notam-tip' }).bindPopup(popup);
+        pin.bindTooltip(tip, { direction: 'top', offset: [0, -8], className: 'notam-tip' }).bindPopup(popup);
+        notamLayersById[n.id] = pin;
+      }
+    }
+
+    function focusNotam(id) {
+      const n = seriesCNotams.find(x => x.id === id);
+      if (!n) return;
+      safeMove(n.lat, n.lng, (n.radius && n.radius <= 300) ? 16 : 13, true);
+      if (notamLayersById[id]) setTimeout(() => notamLayersById[id].openPopup(), 350);
+      if (window.innerWidth < 768) toggleMobileSidebar(false);
+    }
+
+    /**
+     * ============================================================================
+     * 7. MINIMALIST SIDEBAR LIST & UTILITIES
+     * ============================================================================
+     */
+    function setScopeFilter(scope) {
+      scopeFilter = scope;
+      const activeCls = 'py-1 rounded-md font-medium bg-slate-800 text-white transition-colors';
+      const idleCls = 'py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors';
+      document.getElementById('filterLiveBtn').className = scope === 'live' ? activeCls : idleCls;
+      document.getElementById('filterTodayBtn').className = scope === 'today' ? activeCls : idleCls;
+      document.getElementById('filterTmrBtn').className = scope === 'tmr' ? activeCls : idleCls;
+      document.getElementById('filterCompareBtn').className = scope === 'compare' ? activeCls : idleCls;
+      document.getElementById('filterAllBtn').className = scope === 'all' ? activeCls : idleCls;
+      refreshAll();
+    }
+
+    function getNotamCategory(notam) {
+      const raw = (notam.rawText || '').toUpperCase();
+      const title = (notam.title || '').toUpperCase();
+      const qMatch = raw.match(/\bQ\)\s*[A-Z]{4}\/([A-Z]{5})\//);
+      const qCode = qMatch ? qMatch[1] : '';
+      const text = `${title} ${raw}`;
+
+      if (/\b(FIREWORK|FIREWORKS|PYROTECHNIC)\b/.test(text)) {
+        return { label: 'Fireworks', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' };
+      }
+      if (/\b(LIGHTING|LASER|LIGHT\s*SHOW|LIGHT\s*DISPLAY|SEARCHLIGHT|DRONE\s*LIGHT|DRONE\s*SHOW|ILLUMINATION)\b/.test(text)) {
+        return { label: 'Lighting Show', cls: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30' };
+      }
+      if (/\b(FIRING|LIVE\s*FIRE|SMALL\s*ARMS|ARTILLERY|ORDNANCE|BOMBING|GUNNERY)\b/.test(text) || qCode.startsWith('QWM')) {
+        return { label: 'Firing / Danger', cls: 'bg-red-500/15 text-red-300 border-red-500/30' };
+      }
+      if (/\b(UAS|UNMANNED|DRONE|RPAS|BVLOS|MODEL\s*ACFT)\b/.test(text) || /^QW[UZ]/.test(qCode)) {
+        return { label: 'UAS / Drone', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' };
+      }
+      if (/\b(PARACHUT|PARA\s*DROP|SKYDIVE|PARAGLID|HANG\s*GLID)\b/.test(text) || qCode.startsWith('QWP')) {
+        return { label: 'Parachuting', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' };
+      }
+      if (/\b(AEROBATIC|AIR\s*SHOW|FLYPAST|HELICOPTER|SLING\s*LOAD)\b/.test(text) || /^QW[AB]/.test(qCode)) {
+        return { label: 'Air Ops', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' };
+      }
+      if (/\b(CRANE|OBST|TOWER|MAST|BALLOON|KITE)\b/.test(text) || /^Q(OB|WL|WC)/.test(qCode)) {
+        return { label: 'Obstacle', cls: 'bg-orange-500/15 text-orange-300 border-orange-500/30' };
+      }
+      if (/\b(VHD\d+|VHR\d+|VHP\d+|SUA|SPECIAL\s*USE|RESTRICTED\s*AREA|DANGER\s*AREA|PROHIBITED|TEMPORARY\s*RESERVED)\b/.test(text) || /^Q[RDP]/.test(qCode)) {
+        return { label: 'SUA', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' };
+      }
+      return { label: 'General', cls: 'bg-slate-800 text-slate-300 border-slate-700' };
+    }
+
+    function renderSidebarList() {
+      const box = document.getElementById('listContainer');
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+
+      const allNonExpired = seriesCNotams.filter(n => getNotamStatus(n).code !== 'expired');
+      const liveCount = allNonExpired.filter(n => getNotamStatus(n).code === 'live').length;
+      const activeTodayCount = seriesCNotams.filter(isNotamActiveToday).length;
+      const activeTmrCount = seriesCNotams.filter(isNotamActiveTmr).length;
+      const totalActivePool = seriesCNotams.filter(n => getNotamStatus(n).code !== 'expired' || isNotamActiveToday(n) || isNotamActiveTmr(n)).length;
+      const ratioText = scopeFilter === 'tmr'
+        ? `(${activeTmrCount} tmr / ${totalActivePool})`
+        : scopeFilter === 'compare'
+          ? `(${activeTodayCount} today · ${activeTmrCount} tmr)`
+          : `(${liveCount} live · ${activeTodayCount}/${totalActivePool})`;
+
+      document.getElementById('notamRatio').textContent = ratioText;
+      document.getElementById('mobileBadgeCount').textContent = ratioText;
+
+      const isCompare = scopeFilter === 'compare';
+      const items = getVisibleNotams().filter(n => {
+        if (!q) return true;
+        const cat = getNotamCategory(n);
+        const diff = isCompare ? getTodayTmrDiff(n) : null;
+        return `${cat.label} ${diff ? diff.label : ''} ${n.notamNo} ${n.title} ${n.rawText}`.toLowerCase().includes(q);
+      });
+      if (!items.length) {
+        const emptyMsg = scopeFilter === 'live'
+          ? 'No Series-C NOTAMs live right now'
+          : scopeFilter === 'today'
+            ? 'No Series-C NOTAMs active today'
+            : scopeFilter === 'tmr'
+              ? 'No Series-C NOTAMs active tomorrow'
+              : scopeFilter === 'compare'
+                ? 'No Series-C NOTAMs active today or tomorrow'
+                : 'No Series-C NOTAMs';
+        box.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">${emptyMsg}</div>`;
+        return;
+      }
+
+      let summaryHtml = '';
+      if (isCompare) {
+        const newTmrCount = items.filter(n => getTodayTmrDiff(n)?.code === 'new_tmr').length;
+        const bothCount = items.filter(n => getTodayTmrDiff(n)?.code === 'both').length;
+        const endsTodayCount = items.filter(n => getTodayTmrDiff(n)?.code === 'ends_today').length;
+        summaryHtml = `
+          <div class="grid grid-cols-3 gap-1.5 pb-1 font-mono text-[10px]">
+            <div class="bg-purple-500/10 border border-purple-500/30 rounded-md px-2 py-1 text-center text-purple-300">+${newTmrCount} New Tmr</div>
+            <div class="bg-blue-500/10 border border-blue-500/30 rounded-md px-2 py-1 text-center text-blue-300">${bothCount} Both</div>
+            <div class="bg-amber-500/10 border border-amber-500/30 rounded-md px-2 py-1 text-center text-amber-300">${endsTodayCount} Ends</div>
+          </div>
+        `;
+      }
+
+      box.innerHTML = summaryHtml + items.map(n => {
+        const st = getNotamStatus(n);
+        const diff = isCompare ? getTodayTmrDiff(n) : null;
+        const cat = getNotamCategory(n);
+        const isLive = st.code === 'live';
+        const { hktTime, countdown } = getNotamHktSummary(n, st, getFocusIntervalsForScope(n));
+        const dotHtml = (isLive && !isCompare)
+          ? `<span class="relative flex h-2 w-2 shrink-0"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span></span>`
+          : `<span class="w-2 h-2 rounded-full ${diff ? diff.dot : st.dot} shrink-0"></span>`;
+        const cardBorder = diff
+          ? diff.borderCls
+          : (isLive ? 'border-emerald-500/40 hover:border-emerald-400/60' : 'border-slate-800/80 hover:border-blue-500/40');
+
+        return `
+          <div onclick="focusNotam('${n.id}')" class="bg-slate-900/70 hover:bg-slate-900 border ${cardBorder} rounded-lg p-2.5 cursor-pointer transition-colors">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${dotHtml}
+                <span class="px-1.5 py-0.5 rounded border font-sans text-[10px] font-semibold leading-none truncate ${cat.cls}">${esc(cat.label)}</span>
+                ${diff ? `<span class="px-1.5 py-0.5 rounded border font-mono text-[9px] font-semibold leading-none shrink-0 ${diff.badgeCls}">${diff.label}</span>` : ''}
+                ${(isLive && !isCompare) ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[9px] font-semibold leading-none shrink-0">LIVE</span>' : ''}
+              </div>
+              <span class="font-mono text-[10.5px] font-medium text-sky-300 shrink-0">${esc(n.upperLimit)}</span>
+            </div>
+            <div class="mt-1.5 text-xs text-slate-200 line-clamp-2 leading-snug">
+              <span class="font-mono text-[11px] font-semibold ${isLive ? 'text-emerald-300' : 'text-blue-300'} mr-1">${esc(n.notamNo)}</span>${esc(n.title)}
+            </div>
+            ${(hktTime || countdown) ? `
+              <div class="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px]">
+                <span class="${isLive ? 'text-emerald-300/90' : 'text-sky-300/80'} truncate">${esc(hktTime)}</span>
+                ${countdown ? `<span class="${isLive ? 'text-emerald-300 font-medium' : 'text-slate-400'} shrink-0">${esc(countdown)}</span>` : ''}
+              </div>
+            ` : ''}
+            <div class="mt-0.5 font-mono text-[10px] text-slate-500 truncate">${esc(n.schedule)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleMobileSidebar(force) {
+      const el = document.getElementById('sidebar');
+      const open = typeof force === 'boolean' ? force : el.classList.contains('-translate-x-full');
+      el.classList.toggle('-translate-x-full', !open);
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, tone = 'emerald') {
+      const tones = {
+        emerald: 'border-emerald-500/50 text-emerald-200',
+        amber: 'border-amber-500/50 text-amber-200',
+        red: 'border-rose-500/50 text-rose-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto bg-slate-950/95 border ${tones[tone] || tones.emerald} px-3 py-2 rounded-lg shadow-xl text-xs transition-opacity duration-300`;
+      el.textContent = msg;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+    }
+
+    function syncPreviewControls() {
+      const isNow = previewTimeMs === null;
+      const nowCls = 'px-2 py-1 rounded-md font-medium bg-slate-800 text-white transition-colors';
+      const activePreviewCls = 'px-1.5 py-1 rounded-md font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 transition-colors';
+      const idleCls = 'px-1.5 py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors';
+      const nowIdleCls = 'px-2 py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition-colors';
+
+      document.getElementById('previewNowBtn').className = isNow ? nowCls : nowIdleCls;
+      document.getElementById('preview1hBtn').className = previewPresetMins === 60 ? activePreviewCls : idleCls;
+      document.getElementById('preview2hBtn').className = previewPresetMins === 120 ? activePreviewCls : idleCls;
+      document.getElementById('preview4hBtn').className = previewPresetMins === 240 ? activePreviewCls : idleCls;
+
+      const input = document.getElementById('previewTimeInput');
+      if (input) {
+        input.value = dateToHktInput(getEffectiveNow());
+        input.className = isNow
+          ? 'min-w-0 flex-1 bg-slate-900 border border-slate-800 focus:border-amber-500/60 rounded-lg px-2 py-1 text-[10.5px] font-mono text-slate-300 focus:outline-none [color-scheme:dark]'
+          : 'min-w-0 flex-1 bg-amber-500/10 border border-amber-500/50 focus:border-amber-400 rounded-lg px-2 py-1 text-[10.5px] font-mono text-amber-200 focus:outline-none [color-scheme:dark]';
+      }
+    }
+
+    function setPreviewOffset(mins) {
+      if (mins === null) {
+        previewTimeMs = null;
+        previewPresetMins = null;
+      } else {
+        previewTimeMs = Date.now() + mins * 60000;
+        previewPresetMins = mins;
+      }
+      syncPreviewControls();
+      updateClock();
+      refreshAll();
+    }
+
+    function setPreviewCustomHkt(val) {
+      const d = hktInputToDate(val);
+      if (!d || isNaN(d.getTime())) {
+        setPreviewOffset(null);
+        return;
+      }
+      previewTimeMs = d.getTime();
+      previewPresetMins = 'custom';
+      syncPreviewControls();
+      updateClock();
+      refreshAll();
+    }
+
+    function updateClock() {
+      const hkt = getNowHKT();
+      const isPreview = previewTimeMs !== null;
+      const clockEl = document.getElementById('hktClock');
+      const dateEl = document.getElementById('todayDateLabel');
+      const liveBtn = document.getElementById('filterLiveBtn');
+
+      clockEl.textContent = isPreview ? `PREVIEW ${hkt.hhmm} HKT` : `${hkt.hhmm} HKT`;
+      clockEl.className = isPreview ? 'text-xs font-mono text-amber-300 font-medium' : 'text-xs font-mono text-slate-400';
+
+      dateEl.textContent = isPreview ? `Preview ${hkt.dateStr} HKT` : `${hkt.dateStr} HKT`;
+      dateEl.className = isPreview ? 'font-mono text-[10.5px] text-amber-300' : 'font-mono text-[10.5px] text-slate-400';
+
+      if (liveBtn) liveBtn.textContent = isPreview ? `@ ${hkt.hhmm}` : 'Live';
+      if (!isPreview) {
+        const input = document.getElementById('previewTimeInput');
+        if (input && document.activeElement !== input) input.value = dateToHktInput(new Date());
+      }
+    }
+
+    function refreshAll() {
+      renderNotamsOnMap();
+      renderSidebarList();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      initMap();
+      syncPreviewControls();
+      updateClock();
+      refreshAll();
+      fetchSeriesCNotams();
+
+      setInterval(updateClock, 15000);
+      setInterval(refreshAll, 60000);
+    });
+  </script>
+</body>
+</html>
